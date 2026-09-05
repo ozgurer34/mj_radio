@@ -1,0 +1,31 @@
+<svg width="2000" height="2000" viewBox="0 0 1000 1000" xmlns="http://www.w3.org/2000/svg">
+	<circle cx="500" cy="500" r="500" fill="#fff" opacity="1"/>
+	<rect x="186" y="200" width="28" height="600" fill="#000">
+		<animate begin="0" attributeName="height" values="2.5%; 50%; 2.5%; 2.5%" dur="1s" repeatCount="indefinite" keyTimes="0; 0.25; .5; 1"/>
+		<animate begin="0" attributeName="y" values="47.5%; 25%; 47.5%; 47.5%" dur="1s" repeatCount="indefinite" keytimes="0; 0.25; 0.5; 1"/>
+	</rect>
+	<rect x="286" y="200" width="28" height="600" fill="#000">
+		<animate begin="0.10" attributeName="height" values="2.5%; 55%; 2.5%; 2.5%" dur="1s" repeatCount="indefinite" keyTimes="0; 0.25; .5; 1"/>
+		<animate begin="0.10" attributeName="y" values="47.5%; 22.5%; 47.5%; 47.5%" dur="1s" keyTimes="0; 0.25; .5; 1" repeatCount="indefinite"/>
+	</rect>
+	<rect x="386" y="200" width="28" height="600" fill="#000">
+		<animate begin=".20" attributeName="height" values="2.5%; 60%; 2.5%; 2.5%" dur="1s" keyTimes="0; 0.25; .5; 1" repeatCount="indefinite"/>
+		<animate begin=".20" attributeName="y" values="47.5%; 20%; 47.5%; 47.5%" dur="1s" keyTimes="0; 0.25; .5; 1" repeatCount="indefinite"/>
+	</rect>
+	<rect x="486" y="200" width="28" height="600" fill="#000">
+		<animate begin=".30" attributeName="height" values="2.5%; 75%; 2.5%; 2.5%" dur="1s" keyTimes="0; 0.25; .5; 1" repeatCount="indefinite"/>
+		<animate begin=".30" attributeName="y" values="47.5%; 12.5%; 47.5%; 47.5%" dur="1s" keyTimes="0; 0.25; .5; 1" repeatCount="indefinite"/>
+	</rect>
+	<rect x="586" y="200" width="28" height="600" fill="#000">
+		<animate begin=".40" attributeName="height" values="2.5%; 60%; 2.5%; 2.5%" dur="1s" keyTimes="0; 0.25; .5; 1" repeatCount="indefinite"/>
+		<animate begin=".40" attributeName="y" values="47.5%; 20%; 47.5%; 47.5%" dur="1s" keyTimes="0; 0.25; .5; 1" repeatCount="indefinite"/>
+	</rect>
+	<rect x="686" y="200" width="28" height="600" fill="#000">
+		<animate begin=".5" attributeName="height" values="2.5%; 55%; 2.5%; 2.5%" dur="1s" keyTimes="0; 0.25; .5; 1" repeatCount="indefinite"/>
+		<animate begin=".5" attributeName="y" values="47.5%; 22.5%; 47.5%; 47.5%" dur="1s" keyTimes="0; 0.25; .5; 1" repeatCount="indefinite"/>
+	</rect>
+	<rect x="786" y="200" width="28" height="600" fill="#000">
+		<animate begin=".6" attributeName="height" values="2.5%; 50%; 2.5%; 2.5%" dur="1s" keyTimes="0; 0.25; .5; 1" repeatCount="indefinite"/>
+		<animate begin=".6" attributeName="y" values="47.5%; 25%; 47.5%; 47.5%" dur="1s" keyTimes="0; 0.25; .5; 1" repeatCount="indefinite"/>
+	</rect>
+</svg>

@@ -1,0 +1,13 @@
+# Emülatörü başlat
+~/Android/Sdk/emulator/emulator -avd Pixel_6 \
+  -gpu swiftshader_indirect \
+  -no-snapshot-load \
+  -no-snapshot-save &
+
+# Boot tamamlanana kadar bekle
+adb wait-for-device && sleep 10 && \
+  adb shell 'while [[ -z $(getprop sys.boot_completed) ]]; do sleep 2; done; echo "HAZIR"'
+
+
+
+flutter build apk --release

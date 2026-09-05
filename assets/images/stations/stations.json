@@ -1,0 +1,81 @@
+{
+  "stations": {
+    "station1": {
+      "desc": "RMF Michael Jackson",
+      "imageURL": "assets/radio/rmf.png",
+      "isPlay": false,
+      "listener": "150 Listener",
+      "location": "Alternative, New York",
+      "longDesc": "Radio 1190 is the bomb.",
+      "name": "RMF Michael Jackson",
+      "number": "1",
+      "streamURL": "http://195.150.20.9/MICHALEJACKSON"
+    },
+    "station2": {
+      "desc": "Exclusively MJ",
+      "imageURL": "assets/radio/exclusively.png",
+      "isPlay": false,
+      "listener": "90 Listener",
+      "location": "Alternative, New York",
+      "longDesc": "Radio 1190 is the bomb.",
+      "name": "Exclusively Michael Jackson",
+      "number": "2",
+      "streamURL": "https://streaming.exclusive.radio/er/michaeljackson/icecast.audio"
+    },
+    "station3": {
+      "desc": "MJ Music Star",
+      "imageURL": "assets/radio/musicstar.png",
+      "isPlay": false,
+      "listener": "105 Listener",
+      "location": "Alternative, New York",
+      "longDesc": "Radio 1190 is the bomb.",
+      "name": "Michael Jackson Music Star",
+      "number": "3",
+      "streamURL": "https://icy.unitedradio.it/um2908.mp3"
+    },
+    "station4": {
+      "desc": "Belo Horizonte, Brazil, Pop, English, Portuguese",
+      "imageURL": "assets/radio/webradio.png",
+      "isPlay": false,
+      "listener": "110 Listener",
+      "location": "Alternative, New York",
+      "longDesc": "Radio 1190 is the bomb.",
+      "name": "Web Radio Michael Jackson",
+      "number": "4",
+      "streamURL": "https://hts02.kshost.com.br:8062/live"
+    },
+    "station5": {
+      "desc": "Neverland-Ranch",
+      "imageURL": "assets/radio/IloveMicael.jpg",
+      "isPlay": false,
+      "listener": "110 Listener",
+      "location": "Alternative, New York",
+      "longDesc": "Radio 1190 is the bomb.",
+      "name": "I LOVE MICHAEL",
+      "number": "5",
+      "streamURL": "https://ilove-michael-radio.stream.laut.fm/ilove-michael-radio"
+    },
+    "station6": {
+      "desc": "Ein Radio nur für den „King of Pop“ Michael Jackson",
+      "imageURL": "assets/radio/80s80s_MJ.png",
+      "isPlay": false,
+      "listener": "50 Listener",
+      "location": "Hamburg, Germany",
+      "longDesc": "Classic rock is a radio format which developed from the album-oriented rock (AOR) format in the early 1980s. In the United States, the classic rock format features music ranging generally from the late 1960s to the late 1980s, primarily focusing on commercially successful hard rock popularized in the 1970s. The radio format became increasingly popular with the baby boomer demographic by the end of the 1990s.",
+      "name": "80s80s Michael Jackson",
+      "number": "6",
+      "streamURL": "http://streams.80s80s.de/mj/mp3-192/streams.80s80s.de/"
+    },
+    "station7": {
+      "desc": "DATA UNAVAILABLE",
+      "imageURL": "assets/radio/101ru.png",
+      "isPlay": false,
+      "listener": "110 Listener",
+      "location": "Alternative, New York",
+      "longDesc": "Radio 1190 is the bomb.",
+      "name": "101.ru - Michael Jackson",
+      "number": "7",
+      "streamURL": "https://pub0302.101.ru:8443/stream/pro/aac/64/52"
+    }
+  }
+}
