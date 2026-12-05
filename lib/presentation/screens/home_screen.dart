@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:mjj_radio/presentation/screens/library_screen.dart';
+import 'package:mjj_radio/presentation/screens/on_this_day_screen.dart';
 import '../widgets/equalizer_bars.dart';
 import 'package:palette_generator/palette_generator.dart';
+import '../widgets/on_this_day_card.dart';
 
 import '../../data/models/station_model.dart';
 import '../../data/models/track_info.dart';
@@ -12,6 +14,9 @@ import 'player_screen.dart';
 import '../widgets/history_modal.dart';
 
 import '../../data/services/update_service.dart';
+import '../../presentation/widgets/on_this_day_card.dart';
+import '../widgets/on_this_day_startup_modal.dart';
+import '../../data/services/on_this_day_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -22,6 +27,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final JsonService _jsonService = JsonService();
+  final OnThisDayService _onThisDayService = OnThisDayService();
   late Future<List<StationModel>> _stationsFuture;
 
   Color _bgStart = const Color(0xFF4C566A);
@@ -47,12 +53,31 @@ class _HomeScreenState extends State<HomeScreen> {
         UpdateService.checkForUpdate(context);
       }
     });
+    Future.delayed(const Duration(milliseconds: 800), _maybeShowOnThisDay);
+  }
+
+  Future<void> _maybeShowOnThisDay() async {
+    final showOnLaunch = await _onThisDayService.getShowOnLaunch();
+    if (!showOnLaunch) return;
+    final entries = await _onThisDayService.fetchTodaysEntries();
+    if (entries.isEmpty || !mounted) return;
+    showOnThisDayStartupModal(
+      context,
+      entries: entries,
+      bgStart: _bgStart,
+      bgEnd: _bgEnd,
+      accent: _accent,
+      textMain: _textMain,
+      textSub: _textSub,
+      cardBg: _card,
+    );
   }
 
   Future<List<StationModel>> _initData() async {
     final stations = await _jsonService.fetchStations();
     final songs = await _jsonService.fetchSongs();
     final albums = await _jsonService.fetchAlbums();
+
     metadataService.setLocalDatabase(songs);
     metadataService.setAlbumDatabase(albums);
     metadataService.startGlobalTracking(stations);
@@ -116,7 +141,7 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Michael Jackson Radio',
+                'MJJ Radio',
                 style: TextStyle(
                   color: _textMain,
                   fontSize: 18,
@@ -136,6 +161,28 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           GestureDetector(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const OnThisDayScreen()),
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              margin: const EdgeInsets.only(left: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.calendar_today_rounded,
+                color: _textSub,
+                size: 16,
+              ),
+            ),
+          ),
+          /*
+          GestureDetector(
             onTap: _showHistory,
             child: Container(
               padding: const EdgeInsets.all(10),
@@ -147,6 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Icon(Icons.history_rounded, color: _textSub, size: 16),
             ),
           ),
+*/
           IconButton(
             icon: Icon(Icons.library_music_rounded, color: _textMain),
             onPressed: () {

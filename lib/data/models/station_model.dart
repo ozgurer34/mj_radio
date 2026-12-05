@@ -5,6 +5,7 @@ class StationModel {
   final String? imageUrl;
   final String? desc;
   final String? metaDataUrl;
+  final String? websiteUrl;
 
   // YENİ EKLENEN ALANLAR
   final String? location;
@@ -19,6 +20,7 @@ class StationModel {
     this.metaDataUrl,
     this.location, // Eklendi
     this.longDesc, // Eklendi
+    this.websiteUrl,
   });
 
   // JSON'dan Model üretme (Factory Constructor)
@@ -36,6 +38,7 @@ class StationModel {
       // YENİ EKLENEN JSON EŞLEŞTİRMELERİ
       location: json['location'] as String?,
       longDesc: json['longDesc'] as String?,
+      websiteUrl: json['websiteURL'] as String?,
     );
   }
 

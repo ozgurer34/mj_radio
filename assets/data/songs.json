@@ -22888,23 +22888,24 @@
     {
       "genius_id": 1723458,
       "name": "One More Chance",
-      "song_cover": "/images/songs_cover/The_Jackson_5_2-4-6-8.webp",
+      "song_cover": "/images/songs_cover/Michael_Jackson_One_More_Chance.webp",
       "album": "Number Ones",
-      "date": "May 8, 1970",
-      "video": "7Z-BeyAz6PA",
+      "date": "November 22, 2003",
+      "video": "-owpIWQMd80",
       "spotify": "",
       "soundcloud": "",
-      "lrc": "",
-      "about": "?",
+      "lrc": "[Intro]\nUh huh, alright...\n\n[Verse 1]\nThis time going to do my best to make it right\nCan't go on without you by my side, hold on\nShelter, come and rescue me out of this storm\nAnd out of this cold, I need someone\nOh, why oh, why, why, why...\n(If you see her)\nTell her this for me\nAll I need is...\n\n[Chorus]\nOne more chance at love\nOne more chance at love\n(One more)\nOne more chance at love\nOne more chance at love\n(See)\n(One more)\nOne more chance at love\nOne more chance at love\n(One more)\nOne more chance at love\n(Alright)\nOne more chance at love\n[Verse 2]\nSearching for that one who's going to make me whole\nHelp me make these mysteries unfold, hold on\nLightning about to strike and rain only on me\nHurt so bad, sometimes, it's hard to breathe\nOh, why, why\n(If you see her)\nTell her this from me\nAll I need is...\n\n[Chorus]\nOne more chance at love\nOne more chance at love\n(One more)\nOne more chance at love\nOne more chance at love\n(One more chance for love)\nOne more chance at love\nOne more chance at love\n(One more)\nOne more chance at love\nOne more chance at love\n\n[Bridge]\nAnd I would walk around this world to find her\nAnd I don't care what it takes, no, why\nI'd sail the seven seas to be near her\nAnd if you happen to see her\nSee, tell her this from me\n[Chorus]\nOne more chance at love\n(Yeah, yeah)\nOne more chance at love\n(Tell her this from me) (Yeah, yeah)\nOne more chance at love\n(Yeah, yeah)\nOne more chance at love\n(One more chance at loving)\nOne more chance at love\nOne more chance at love\n(Loving you)\nOne more chance at love\n(I can't find)\nOne more chance at love\n(Loving you) (Yeah)\nOne more chance at love\n(One more)\nOne more chance at love\nOne more chance at love\n(For love)\nOne more chance at love\nOne more chance at love\n(I can't stop) (Yeah)\nOne more chance at love\nOne more chance at love\n(Loving you)\nOne more chance at love\nOne more chance at love\n(I can't stop)\nOne more chance at love\n(Loving you) (Yeah, yeah) (Hoo!)\nOne more chance at love\n(I can't stop)\nOne more chance at love\n",
+      "about": "This was Michael Jackson’s last brand new single that was officially released during his lifetime.Originally written as a love ballad by R. Kelly, new meaning after the onset of Jackson’s trial in 2004.",
       "writer": [
-        "The Corporation"
+        "R. Kelly"
       ],
       "producer": [
-        "The Corporation"
+        "R. Kelly",
+        "Michael Jackson"
       ],
       "featured_artists": [],
-      "apple_music_id": "1442885977",
-      "genius_url": "https://genius.com/The-jackson-5-one-more-chance-lyrics",
+      "apple_music_id": "",
+      "genius_url": "https://genius.com/Michael-jackson-one-more-chance-lyrics",
       "artist": "The Jackson 5",
       "era": "Collection",
       "others_albums": [
@@ -52246,97 +52247,105 @@
       "desc": "RMF Michael Jackson",
       "imageURL": "../img/rmf.png",
       "isPlay": false,
-      "listener": "150 Listener",
-      "location": "Alternative, New York",
-      "longDesc": "Radio 1190 is the bomb.",
+      "listener": "",
+      "location": "Poland",
+      "longDesc": "RMF Michael Jackson is a unique internet radio station entirely dedicated to the work of Michael Jackson, the true King of Pop. Listeners have the opportunity to immerse themselves in the world of genius music that has won the hearts of millions of people around the world.",
       "name": "RMF Michael Jackson",
       "id": "rmf_mj",
       "metaData": "https://www.rmfon.pl/stacje/playlista_73.json.txt",
-      "streamURL": "https://rs202-krk.rmfstream.pl/rmf_Michael_Jackson"
+      "streamURL": "https://rs202-krk.rmfstream.pl/rmf_Michael_Jackson",
+      "websiteUrl": "https://tunein.com/radio/RMF-Michael-Jackson-s119849/"
     },
     {
       "desc": "M40 Michael Jackson",
       "imageURL": "../img/m40.png",
       "isPlay": false,
-      "listener": "150 Listener",
-      "location": "Alternative, New York",
-      "longDesc": "Radio m40 is the bomb.",
+      "listener": "",
+      "location": "Paris",
+      "longDesc": "M40 Michael Jackson is a French web radio station from the M40 group, entirely dedicated to the King of Pop. It continuously plays the greatest hits by Michael Jackson, the Jackson 5/The Jacksons, and his solo classics, from the Motown era to more recent hits. The station features 100% music programming, with no hosts.",
       "name": "m40 Michael Jackson",
       "id": "m40_mj",
       "metaData": "",
-      "streamURL": "https://live.m40radio.fr/listen/m40-michael-jackson/m40-michael-jackson-128.mp3"
+      "streamURL": "https://live.m40radio.fr/listen/m40-michael-jackson/m40-michael-jackson-128.mp3",
+      "websiteUrl": "https://m40radio.fr/radios/"
     },
     {
       "desc": "Exclusively MJ",
       "imageURL": "../img/exclusively.png",
       "isPlay": false,
-      "listener": "90 Listener",
-      "location": "Alternative, New York",
-      "longDesc": "Radio 1190 is the bomb.",
+      "listener": "",
+      "location": "",
+      "longDesc": "The king of pop lives on, All Michael Jackson, All The Time.",
       "name": "Exclusively MJ",
       "id": "exclusive_mj",
       "metaData": "https://metadata.uber.radio/playing/api/Playing/er_Michael_Jackson",
-      "streamURL": "https://streaming.exclusive.radio/er/michaeljackson/icecast.audio"
+      "streamURL": "https://streaming.exclusive.radio/er/michaeljackson/icecast.audio",
+      "websiteUrl": "https://www.exclusive.radio/"
     },
     {
       "desc": "24/7 MJ Radio",
       "imageURL": "../img/24_7mj.png",
       "isPlay": false,
-      "listener": "110 Listener",
-      "location": "Alternative, New York",
-      "longDesc": "Radio 1190 is the bomb.",
+      "listener": "",
+      "location": "US",
+      "longDesc": "Michael Jackson is an American singer, songwriter, record producer, dancer, and actor. Called the King of Pop his contributions to music, dance and fashion along with his publicized personal life, made him a global figure in popular culture for over four decades.",
       "name": "24/7 MJ Radio",
       "id": "24_7_mj",
       "metaData": "https://scraper2.onlineradiobox.com/us.247mjradio?l=0",
-      "streamURL": "https://stream.zeno.fm/us5et3sns0hvv"
+      "streamURL": "https://stream.zeno.fm/us5et3sns0hvv",
+      "websiteUrl": "https://twentyfoursevenmjradio.yolasite.com/"
     },
     {
       "desc": "I LOVE MICHAEL",
       "imageURL": "../img/IloveMicael.png",
       "isPlay": false,
-      "listener": "110 Listener",
-      "location": "Alternative, New York",
-      "longDesc": "Radio 1190 is the bomb.",
+      "listener": "",
+      "location": "Germany",
+      "longDesc": "Unique worldwide: the only 100% Michael Jackson online radio station. On the air nonstop since 2011—24/7 King of Pop with album tracks, live performances, remixes, rarities, and cool live shows.",
       "name": "I LOVE MICHAEL",
       "id": "ilove_mj",
       "metaData": "https://api.laut.fm/station/ilove-michael-radio/current_song",
-      "streamURL": "https://ilove-michael-radio.stream.laut.fm/ilove-michael-radio"
+      "streamURL": "https://ilove-michael-radio.stream.laut.fm/ilove-michael-radio",
+      "websiteUrl": "https://laut.fm/ilove-michael-radio"
     },
     {
       "desc": "80s80s Michael Jackson",
       "imageURL": "../img/80s80s_MJ.png",
       "isPlay": false,
-      "listener": "50 Listener",
+      "listener": "",
       "location": "Hamburg, Germany",
-      "longDesc": "Classic rock is a radio format which developed from the album-oriented rock (AOR) format in the early 1980s.",
+      "longDesc": "Michael Jackson is a star of the highest order: he is said to have sold more than half a billion records. In the 80s, he released the record-breaking album ‘Thriller’, which remains the world’s best-selling album to this day. But his other albums are also brimming with radio hits. Michael Jackson is immortal: the Moonwalk, ‘Beat It’ and his tragic death. 80s80s is dedicating 24 hours a day to this exceptional artist.",
       "name": "80s80s Michael Jackson",
       "id": "80s80s",
       "metaData": "https://iris-80s80s.loverad.io/flow.json?station=156&offset=1&count=1&ts=1707476654602",
-      "streamURL": "https://streams.80s80s.de/mj/mp3-192/streams.80s80s.de/"
+      "streamURL": "https://streams.80s80s.de/mj/mp3-192/streams.80s80s.de/",
+      "websiteUrl": "https://www.80s80s.de/streams/80s80s-jackson"
     },
     {
       "desc": "101.ru MJ",
       "imageURL": "../img/101ru.png",
       "isPlay": false,
-      "listener": "110 Listener",
-      "location": "Alternative, New York",
-      "longDesc": "Radio 1190 is the bomb.",
+      "listener": "",
+      "location": "Russia",
+      "longDesc": "Every one of his songs is a hit! ‘Who wants to be mortal?’ asked Michael Jackson, creating music that has influenced – and, we hope, will continue to influence – future generations. Michael Jackson made the American dream a reality; he is what is known as a ‘self-made person’ – he achieved everything on his own. These days, people are very keen to call everyone a genius. But Michael Jackson really is a genius! A superstar, an icon and a legend of pop music, the undisputed King of Pop, the creator of the world’s best-selling album, *Thriller*, and the recipient of countless music awards. He has one of the longest musical careers in the world. He became a music veteran whilst still in his youth. Let’s listen to the most successful artist in the history of music, winner of 14 Grammy Awards, on the ‘Michael Jackson.101’ channel!",
       "name": "101.ru MJ",
       "id": "101ru",
       "metaData": "https://101.ru/api/channel/getTrackOnAir/52/channel/?dataFormat=json",
-      "streamURL": "https://pub0302.101.ru:8443/stream/pro/aac/64/52"
+      "streamURL": "https://pub0302.101.ru:8443/stream/pro/aac/64/52",
+      "websiteUrl": "https://101.ru/radio/channel/52"
     },
     {
       "desc": "Michael Jackson Music Star",
       "imageURL": "../img/musicstar.png",
       "isPlay": false,
-      "listener": "105 Listener",
-      "location": "Alternative, New York",
-      "longDesc": "This Station does not provide Data.",
+      "listener": "",
+      "location": "Italian",
+      "longDesc": "Bringing the best in music from around the globe to you. All the hits for all the musical fun is related to the theme of Radio 105 Music Star Michael Jackson.",
       "name": "Michael Jackson Music Star",
       "id": "music_star",
       "metaData": "https://www.105.net/wp-json/mediaset-mediaplayer/v1/getStreamInfo?stream=https%3A%2F%2Ficy.unitedradio.it%2Fum2908.mp3",
-      "streamURL": "https://icy.unitedradio.it/um2908.mp3"
+      "streamURL": "https://icy.unitedradio.it/um2908.mp3",
+      "websiteUrl": "https://www.105.net/sezioni/2032/music-star-michael-jackson"
     }
   ]
 }

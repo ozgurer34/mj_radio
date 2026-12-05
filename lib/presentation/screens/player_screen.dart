@@ -25,6 +25,8 @@ import '../widgets/player_modals/sleep_timer_modal.dart';
 import '../widgets/player_modals/details_modal.dart';
 import '../widgets/player_modals/album_modal.dart';
 
+import '../screens/on_this_day_screen.dart';
+
 const int _kInfiniteOffset = 10000;
 
 class PlayerScreen extends StatefulWidget {
@@ -446,7 +448,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               },
                             ),
                             const SizedBox(width: 10),
-
+                            /*
                             // ── YENİ: EKRAN GÖRÜNTÜSÜ ALAN PAYLAŞ BUTONU ──
                             GestureDetector(
                               onTap: () async {
@@ -501,11 +503,35 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 ),
                               ),
                             ),
-
-                            const SizedBox(width: 10),
+*/
+                            GestureDetector(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const OnThisDayScreen(),
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.all(10),
+                                margin: const EdgeInsets.only(left: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.08),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.calendar_today_rounded,
+                                  color: _textSub,
+                                  size: 16,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 20),
 
                             // ── SAĞ ÜST İSTASYON LOGOSU ──
                             _buildStationAvatar(),
+                            const SizedBox(width: 20),
                           ],
                         ),
                       ),
