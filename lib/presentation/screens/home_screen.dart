@@ -61,16 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!showOnLaunch) return;
     final entries = await _onThisDayService.fetchTodaysEntries();
     if (entries.isEmpty || !mounted) return;
-    showOnThisDayStartupModal(
-      context,
-      entries: entries,
-      bgStart: _bgStart,
-      bgEnd: _bgEnd,
-      accent: _accent,
-      textMain: _textMain,
-      textSub: _textSub,
-      cardBg: _card,
-    );
+    showOnThisDayStartupModal(context, entries: entries);
   }
 
   Future<List<StationModel>> _initData() async {
