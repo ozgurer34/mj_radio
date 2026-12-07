@@ -1,6 +1,8 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:palette_generator/palette_generator.dart';
 
 import '../../data/models/station_model.dart';
 import '../../data/models/track_info.dart';
@@ -14,6 +16,12 @@ import 'library_screen.dart';
 import 'on_this_day_screen.dart';
 import 'player_screen.dart';
 
+// Arka plandaki kapak renginin yoğunluğu. Daha sakin istersen
+// _kTintMaxLightness ve _kTintMaxSaturation değerlerini düşür.
+const double _kTintMaxSaturation = 0.55;
+const double _kTintMinLightness = 0.16;
+const double _kTintMaxLightness = 0.26;
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -26,6 +34,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final OnThisDayService _onThisDayService = OnThisDayService();
   late final Future<List<StationModel>> _stationsFuture;
 
+  /// Çalan radyonun (parça kapağı, yoksa logo) adresi. Arka plan buradan renk alır.
+  final ValueNotifier<String?> _activeCover = ValueNotifier<String?>(null);
+
   @override
   void initState() {
     super.initState();
@@ -36,6 +47,12 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) UpdateService.checkForUpdate(context);
     });
     Future.delayed(const Duration(milliseconds: 800), _maybeShowOnThisDay);
+  }
+
+  @override
+  void dispose() {
+    _activeCover.dispose();
+    super.dispose();
   }
 
   Future<void> _maybeShowOnThisDay() async {
@@ -59,17 +76,31 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildHeader() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 12, 8),
+      padding: const EdgeInsets.fromLTRB(24, 10, 12, 6),
       child: Row(
         children: [
           const Expanded(
-            child: Text(
-              'MJJ Radio',
-              style: TextStyle(
-                color: AppColors.textMain,
-                fontSize: 22,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'MJJ Radio',
+                  style: TextStyle(
+                    color: AppColors.textMain,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                SizedBox(height: 1),
+                Text(
+                  'made in mjizle.com',
+                  style: TextStyle(
+                    color: Color(0x66ECEFF4), // %40, neredeyse görünmez
+                    fontSize: 8,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ],
             ),
           ),
           IconButton(
@@ -100,32 +131,149 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: FutureBuilder<List<StationModel>>(
-                future: _stationsFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return const Center(
-                      child: Text(
-                        'Could not load stations.',
-                        style: TextStyle(color: AppColors.textSub),
-                      ),
+      body: _CoverTintBackground(
+        coverUrl: _activeCover,
+        child: SafeArea(
+          child: Column(
+            children: [
+              _buildHeader(),
+              Expanded(
+                child: FutureBuilder<List<StationModel>>(
+                  future: _stationsFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return const Center(
+                        child: Text(
+                          'Could not load stations.',
+                          style: TextStyle(color: AppColors.textSub),
+                        ),
+                      );
+                    }
+                    if (!snapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    return _StationList(
+                      stations: snapshot.data!,
+                      activeCover: _activeCover,
                     );
-                  }
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  return _StationList(stations: snapshot.data!);
-                },
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+// ============================================================
+// KAPAK RENGİNDEN ARKA PLAN
+// ============================================================
+
+/// Çalan kapağın rengini ayıklayıp ekranın üst kısmına, laciverte karışan
+/// yumuşak bir ton olarak uygular. Renkler önbelleğe alınır.
+class _CoverTintBackground extends StatefulWidget {
+  final ValueListenable<String?> coverUrl;
+  final Widget child;
+
+  const _CoverTintBackground({required this.coverUrl, required this.child});
+
+  @override
+  State<_CoverTintBackground> createState() => _CoverTintBackgroundState();
+}
+
+class _CoverTintBackgroundState extends State<_CoverTintBackground> {
+  final Map<String, Color> _cache = {};
+  Color _tint = AppColors.background;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.coverUrl.addListener(_onCoverChanged);
+    _onCoverChanged();
+  }
+
+  @override
+  void dispose() {
+    widget.coverUrl.removeListener(_onCoverChanged);
+    super.dispose();
+  }
+
+  Future<void> _onCoverChanged() async {
+    final url = widget.coverUrl.value;
+
+    if (url == null || url.isEmpty) {
+      _setTint(AppColors.background);
+      return;
+    }
+
+    final cached = _cache[url];
+    if (cached != null) {
+      _setTint(cached);
+      return;
+    }
+
+    try {
+      final color = await _extractTint(url);
+      // Bu arada başka bir kapağa geçildiyse eski sonucu uygulama.
+      if (!mounted || widget.coverUrl.value != url) return;
+      _cache[url] = color;
+      _setTint(color);
+    } catch (_) {
+      // Renk çıkarılamazsa mevcut ton korunur.
+    }
+  }
+
+  void _setTint(Color color) {
+    if (!mounted || color == _tint) return;
+    setState(() => _tint = color);
+  }
+
+  static Future<Color> _extractTint(String url) async {
+    final ImageProvider provider = url.startsWith('http')
+        ? CachedNetworkImageProvider(url)
+        : AssetImage(url);
+
+    final palette = await PaletteGenerator.fromImageProvider(
+      provider,
+      size: const Size(100, 100),
+      maximumColorCount: 12,
+    );
+
+    final source =
+        palette.darkMutedColor?.color ??
+        palette.dominantColor?.color ??
+        palette.vibrantColor?.color;
+    if (source == null) return AppColors.background;
+
+    final hsl = HSLColor.fromColor(source);
+    return hsl
+        .withSaturation(hsl.saturation.clamp(0.0, _kTintMaxSaturation).toDouble())
+        .withLightness(
+          hsl.lightness.clamp(_kTintMinLightness, _kTintMaxLightness).toDouble(),
+        )
+        .toColor();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: _tint),
+      duration: const Duration(milliseconds: 800),
+      curve: Curves.easeInOut,
+      builder: (context, color, child) => DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [color ?? AppColors.background, AppColors.background],
+            stops: const [0.0, 0.65],
+          ),
+        ),
+        child: child,
+      ),
+      child: widget.child,
     );
   }
 }
@@ -135,8 +283,9 @@ class _HomeScreenState extends State<HomeScreen> {
 // ============================================================
 class _StationList extends StatelessWidget {
   final List<StationModel> stations;
+  final ValueNotifier<String?> activeCover;
 
-  const _StationList({required this.stations});
+  const _StationList({required this.stations, required this.activeCover});
 
   Future<void> _play(StationModel station) async {
     try {
@@ -196,6 +345,16 @@ class _StationList extends StatelessWidget {
                 ? null
                 : stations.where((s) => s.streamUrl == activeUrl).firstOrNull;
 
+            // Arka plan rengi için çalan kapağı bildir (parça kapağı, yoksa logo).
+            final cover = active == null
+                ? null
+                : (metaMap[active.id]?.coverUrl ?? active.imageUrl);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted && activeCover.value != cover) {
+                activeCover.value = cover;
+              }
+            });
+
             return StreamBuilder<PlaybackState>(
               stream: audioHandler.playbackState,
               builder: (context, playbackSnapshot) {
@@ -208,10 +367,8 @@ class _StationList extends StatelessWidget {
                       child: ListView.builder(
                         physics: const BouncingScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                        itemCount: stations.length + 1,
+                        itemCount: stations.length,
                         itemBuilder: (context, index) {
-                          if (index == stations.length) return const _Footer();
-
                           final station = stations[index];
                           final track = metaMap[station.id];
                           final isActive = active?.id == station.id;
@@ -282,11 +439,15 @@ class _StationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = track?.title ?? station.desc ?? station.name;
+    // Önce çalan parçanın kapağı, yoksa radyo logosu.
+    final coverUrl = track?.coverUrl ?? station.imageUrl;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
-        color: isActive ? AppColors.surface : Colors.transparent,
+        color: isActive
+            ? Colors.white.withValues(alpha: 0.07)
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -295,7 +456,7 @@ class _StationRow extends StatelessWidget {
             padding: const EdgeInsets.all(10),
             child: Row(
               children: [
-                _Artwork(url: station.imageUrl, size: 52, radius: 26),
+                _Artwork(url: coverUrl, size: 52, radius: 12),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -475,7 +636,8 @@ class _RoundButton extends StatelessWidget {
   }
 }
 
-/// Asset veya ağ görselini aynı yerden yükler, hata/boş durumda yer tutucu gösterir.
+/// Asset veya ağ görselini aynı yerden yükler. Görsel değişince yumuşakça
+/// geçiş yapar, hata/boş durumda yer tutucu gösterir.
 class _Artwork extends StatelessWidget {
   final String? url;
   final double size;
@@ -519,26 +681,11 @@ class _Artwork extends StatelessWidget {
       );
     }
 
-    return ClipRRect(borderRadius: BorderRadius.circular(radius), child: image);
-  }
-}
-
-class _Footer extends StatelessWidget {
-  const _Footer();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 24),
-      child: Center(
-        child: Text(
-          'made in mjizle.com',
-          style: TextStyle(
-            color: AppColors.textSub,
-            fontSize: 11,
-            letterSpacing: 0.5,
-          ),
-        ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        child: KeyedSubtree(key: ValueKey(u ?? ''), child: image),
       ),
     );
   }
