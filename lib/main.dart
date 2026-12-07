@@ -1,14 +1,28 @@
-import 'dart:io'; // Bu importu eklemeyi unutma
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_native_splash/flutter_native_splash.dart';
+
 import 'presentation/screens/home_screen.dart';
 import 'presentation/screens/splash_screen.dart';
-import 'package:flutter_native_splash/flutter_native_splash.dart';
+import 'presentation/theme/app_colors.dart';
+import 'presentation/theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: WidgetsBinding.instance);
   HttpOverrides.global = MyHttpOverrides();
-  // setupAudioService() satırı tamamen kaldırıldı
+
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: AppColors.background,
+      systemNavigationBarIconBrightness: Brightness.light,
+    ),
+  );
+
   runApp(const MjjRadioApp());
 }
 
@@ -29,32 +43,7 @@ class MjjRadioApp extends StatelessWidget {
     return MaterialApp(
       title: 'Mjj Radio',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        primaryColor: Colors.deepPurple,
-        scaffoldBackgroundColor: const Color(0xFF1E1E2C),
-
-        textTheme: Theme.of(context).textTheme
-            .copyWith(
-              bodyMedium: const TextStyle(fontFamily: 'Poppins'),
-              titleLarge: const TextStyle(
-                fontFamily: 'Poppins',
-                fontWeight: FontWeight.w700,
-              ),
-              // diğer stilleri de istersen buraya ekle
-            )
-            .apply(bodyColor: Colors.white, displayColor: Colors.white),
-
-        cardTheme: CardThemeData(
-          color: const Color(0xFF2D2D44),
-          elevation: 4,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-
-        useMaterial3: true,
-      ),
+      theme: AppTheme.dark,
       home: SplashScreen(nextScreen: HomeScreen()),
     );
   }
