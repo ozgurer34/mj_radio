@@ -298,16 +298,44 @@ class _EntryRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Sol kolon: yıl + (varsa) küçük kapak
             SizedBox(
-              width: 52,
-              child: Text(
-                '${entry.year}',
-                style: const TextStyle(
-                  color: AppColors.accentSoft,
-                  fontSize: 13,
-                  height: 1.65,
-                  fontWeight: FontWeight.w500,
-                ),
+              width: 56,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${entry.year}',
+                    style: const TextStyle(
+                      color: AppColors.accentSoft,
+                      fontSize: 13,
+                      height: 1.65,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (coverUrl != null) ...[
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: CachedNetworkImage(
+                        imageUrl: coverUrl,
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.cover,
+                        placeholder: (_, __) => Container(
+                          width: 44,
+                          height: 44,
+                          color: AppColors.surfaceHigh,
+                        ),
+                        errorWidget: (_, __, ___) => Container(
+                          width: 44,
+                          height: 44,
+                          color: AppColors.surfaceHigh,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
             Expanded(
@@ -322,28 +350,6 @@ class _EntryRow extends StatelessWidget {
                 ),
               ),
             ),
-            if (coverUrl != null) ...[
-              const SizedBox(width: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: CachedNetworkImage(
-                  imageUrl: coverUrl,
-                  width: 48,
-                  height: 48,
-                  fit: BoxFit.cover,
-                  placeholder: (_, __) => Container(
-                    width: 48,
-                    height: 48,
-                    color: AppColors.surfaceHigh,
-                  ),
-                  errorWidget: (_, __, ___) => Container(
-                    width: 48,
-                    height: 48,
-                    color: AppColors.surfaceHigh,
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
       ),
