@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:audio_service/audio_service.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
@@ -8,23 +9,70 @@ import '../models/station_model.dart';
 import '../models/track_info.dart';
 import '../../service_locator.dart';
 
+/// Yayın koptuğunda sessiz toparlanma ayarları (tek yerde).
+class RecoveryConfig {
+  /// Hata gelmese bile bu kadar süre arabellekte kalırsa kopmuş sayılır.
+  static const stallTimeout = Duration(seconds: 20);
+
+  /// Aynı istasyon bu kadar süre düzelmezse alternatiflere bakılır.
+  static const switchAfter = Duration(seconds: 25);
+
+  /// Hiçbir alternatif çalışmıyorsa (ağ sorunu) bir sonraki bakışa kadar bekleme.
+  static const allDownWait = Duration(minutes: 5);
+
+  /// Bu süre sonunda hâlâ düzelmediyse denemeyi bırak (pil/veri).
+  static const giveUpAfter = Duration(minutes: 30);
+
+  static const backoff = [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+    Duration(seconds: 20),
+    Duration(seconds: 30),
+  ];
+}
+
 class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   final _player = AudioPlayer();
   final Map<String, Uri> _assetUriCache = {};
 
   String? _activeStationId;
+  StationModel? _activeStation;
   StreamSubscription<Map<String, TrackInfo>>? _metaSub;
+  StreamSubscription<List<ConnectivityResult>>? _connSub;
 
   /// Her yeni istasyon seçiminde artar; eski denemeleri iptal etmek için.
   int _playToken = 0;
   Object? _lastError;
 
+  /// Kullanıcı çalmak istiyor mu? (pause/stop ile false olur)
+  bool _wantPlaying = false;
+
+  /// Şu an setUrl ile bağlanılıyor (bu sırada gelen hatalar ayrıca işlenir).
+  bool _connecting = false;
+  bool _recovering = false;
+  bool _wake = false;
+  Timer? _stallTimer;
+
   MyAudioHandler() {
     _player.playbackEventStream.listen(
       _broadcastState,
-      onError: (Object e, StackTrace st) => _handlePlaybackError(e),
+      onError: (Object e, StackTrace st) {
+        if (_connecting || _recovering) return;
+        if (_wantPlaying) {
+          _lastError = e;
+          unawaited(_recover());
+        } else {
+          _handlePlaybackError(e);
+        }
+      },
     );
     _listenToMetadata();
+
+    // Bağlantı geri gelince toparlanma beklemesini atla.
+    _connSub = Connectivity().onConnectivityChanged.listen((results) {
+      if (results.any((r) => r != ConnectivityResult.none)) _wake = true;
+    });
 
     // --- YENİ EKLENEN ICY DİNLEYİCİSİ (Sıfır Gecikme İçin) ---
     _player.icyMetadataStream.listen(_handleIcyMetadata);
@@ -73,10 +121,16 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     });
   }
 
+  // ------------------------------------------------------------
+  // YENİ İSTASYON SEÇİMİ
+  // ------------------------------------------------------------
+
   /// İstasyonu çalar. Başarısız olursa listedeki sıradaki çalışan istasyona
   /// geçer, kullanıcıya küçük bir toast ile haber verir.
   Future<void> playStation(StationModel station) async {
     final token = ++_playToken;
+    _wantPlaying = true;
+    _recovering = false;
     final tried = <String>{};
     StationModel? current = station;
 
@@ -101,6 +155,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
       if (!hasInternet) {
         // İnternet yok: diğer istasyonları denemek anlamsız.
+        _wantPlaying = false;
         _handlePlaybackError(_lastError ?? const SocketException('offline'));
         showAppMessage('Check your internet connection.');
         return;
@@ -110,6 +165,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     }
 
     // Denenecek istasyon kalmadı.
+    _wantPlaying = false;
     _handlePlaybackError(_lastError ?? Exception('No station available'));
     showAppMessage(
       tried.length == 1
@@ -128,6 +184,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       ),
     );
     _activeStationId = station.id;
+    _activeStation = station;
     metadataService.setActiveStation(station.id);
 
     final imageUri = await _resolveUri(station.imageUrl);
@@ -142,6 +199,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
     mediaItem.add(item);
 
+    _connecting = true;
     try {
       await _player
           .setUrl(station.streamUrl)
@@ -154,8 +212,130 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       _lastError = e;
       await _player.stop();
       return false;
+    } finally {
+      _connecting = false;
     }
   }
+
+  // ------------------------------------------------------------
+  // SESSİZ TOPARLANMA (çalarken yayın koparsa)
+  // ------------------------------------------------------------
+
+  Future<void> _recover() async {
+    if (_recovering) return;
+    final station = _activeStation;
+    if (station == null || !_wantPlaying) return;
+
+    _recovering = true;
+    _stallTimer?.cancel();
+    _stallTimer = null;
+
+    final token = _playToken;
+    final started = DateTime.now();
+    var attempt = 0;
+    var altCheckAt = RecoveryConfig.switchAfter;
+    StationModel? switchTo;
+
+    // Kullanıcı hata değil "yükleniyor" görür.
+    playbackState.add(
+      playbackState.value.copyWith(
+        processingState: AudioProcessingState.buffering,
+        playing: true,
+      ),
+    );
+
+    try {
+      while (_wantPlaying && token == _playToken) {
+        final elapsed = DateTime.now().difference(started);
+
+        if (elapsed >= RecoveryConfig.giveUpAfter) {
+          _wantPlaying = false;
+          _handlePlaybackError(_lastError ?? Exception('Stream lost'));
+          return;
+        }
+
+        // Aynı istasyon düzelmiyor: diğerleri çalışıyorsa geç, değilse bekle.
+        if (elapsed >= altCheckAt) {
+          final alt = await stationHealthService.findAlternative(station.id);
+          if (token != _playToken || !_wantPlaying) return;
+          if (alt != null) {
+            switchTo = alt;
+            break;
+          }
+          altCheckAt = elapsed + RecoveryConfig.allDownWait;
+        }
+
+        if (await _attemptReconnect(station, token)) return;
+        if (token != _playToken || !_wantPlaying) return;
+
+        final i = attempt < RecoveryConfig.backoff.length
+            ? attempt
+            : RecoveryConfig.backoff.length - 1;
+        attempt++;
+        await _wait(RecoveryConfig.backoff[i], token);
+      }
+    } finally {
+      _recovering = false;
+    }
+
+    if (switchTo != null && _wantPlaying && token == _playToken) {
+      showAppMessage(
+        '${station.name} is unavailable. Switched to ${switchTo.name}.',
+      );
+      await playStation(switchTo);
+    }
+  }
+
+  Future<bool> _attemptReconnect(StationModel station, int token) async {
+    _connecting = true;
+    try {
+      // GEÇİCİ TEST SATIRI (testten sonra sil):
+      // if (station.id == 'ilove_mj') throw Exception('test kopma');
+
+      await _player
+          .setUrl(station.streamUrl)
+          .timeout(const Duration(seconds: 15));
+      if (token != _playToken || !_wantPlaying) return false;
+      stationHealthService.markOk(station.id);
+      _player.play();
+      return true;
+    } catch (e) {
+      _lastError = e;
+      return false;
+    } finally {
+      _connecting = false;
+    }
+  }
+
+  /// Süre dolana ya da bağlantı geri gelene (veya iptal edilene) kadar bekler.
+  Future<void> _wait(Duration d, int token) async {
+    _wake = false;
+    final end = DateTime.now().add(d);
+    while (DateTime.now().isBefore(end)) {
+      if (_wake || token != _playToken || !_wantPlaying) return;
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+  }
+
+  /// Hata gelmese de uzun süre arabellekte kalırsa (zayıf sinyal) toparlan.
+  void _updateStallWatch() {
+    final ps = _player.processingState;
+    final stalled =
+        _wantPlaying &&
+        !_connecting &&
+        (ps == ProcessingState.buffering || ps == ProcessingState.loading);
+    if (stalled) {
+      _stallTimer ??= Timer(RecoveryConfig.stallTimeout, () {
+        _stallTimer = null;
+        unawaited(_recover());
+      });
+    } else {
+      _stallTimer?.cancel();
+      _stallTimer = null;
+    }
+  }
+
+  // ------------------------------------------------------------
 
   Future<void> updateNowPlaying({
     required String title,
@@ -206,17 +386,33 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() {
+    _wantPlaying = true;
+    if (_recovering) return Future.value(); // Toparlanma zaten sürüyor.
+    return _player.play();
+  }
 
   @override
-  Future<void> pause() => _player.stop();
+  Future<void> pause() => _userStop();
 
   @override
-  Future<void> stop() => _player.stop();
+  Future<void> stop() => _userStop();
+
+  Future<void> _userStop() {
+    _wantPlaying = false;
+    _playToken++; // Süren toparlanma/deneme döngülerini iptal et.
+    _recovering = false;
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    return _player.stop();
+  }
 
   @override
   Future<void> onTaskRemoved() async {
+    _wantPlaying = false;
+    _stallTimer?.cancel();
     _metaSub?.cancel();
+    _connSub?.cancel();
     await _player.dispose();
     await super.onTaskRemoved();
   }
@@ -258,6 +454,10 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   void _broadcastState(PlaybackEvent event) {
+    // Toparlanma sırasında "buffering" durumunu oynatıcı olayları ezmesin.
+    if (_recovering) return;
+    _updateStallWatch();
+
     if (playbackState.value.processingState == AudioProcessingState.error &&
         _player.processingState == ProcessingState.idle) {
       return;

@@ -174,6 +174,50 @@ class StationHealthService extends ChangeNotifier with WidgetsBindingObserver {
     }
     return null;
   }
+
+  Future<bool> hasInternet() => _hasInternet();
+
+  /// Çalan istasyon koptuğunda: internet varsa ve başka bir istasyon
+  /// çalışıyorsa onu döner (bozulanı "down" işaretler). Aksi halde null.
+  /// İnternet yoksa ya da hiçbiri çalışmıyorsa sayaçlara dokunulmaz.
+  Future<StationModel?> findAlternative(String failedId) async {
+    if (!await _hasInternet()) {
+      _setNetwork(NetworkState.offline);
+      return null;
+    }
+    final start = _stations.indexWhere((s) => s.id == failedId);
+    final others = start < 0
+        ? _stations.where((s) => s.id != failedId).toList()
+        : [
+            for (var i = 1; i < _stations.length; i++)
+              _stations[(start + i) % _stations.length],
+          ];
+    if (others.isEmpty) return null;
+
+    final results = await Future.wait(
+      others.map((s) async => MapEntry(s, await _probe(s.streamUrl))),
+    );
+
+    final alt = results.where((r) => r.value).map((r) => r.key).firstOrNull;
+    if (alt == null) {
+      if (await _hasInternet()) {
+        _setNetwork(NetworkState.stationsUnreachable);
+      }
+      return null;
+    }
+
+    final old = healthOf(failedId);
+    _health[failedId] = StationHealth(
+      status: old.status == StationStatus.hidden
+          ? StationStatus.hidden
+          : StationStatus.down,
+      failures: old.failures,
+      lastChecked: DateTime.now(),
+    );
+    notifyListeners();
+    if (_timer == null || !_timer!.isActive) _schedule();
+    return alt;
+  }
   // ------------------------------------------------------------
   // KONTROL
   // ------------------------------------------------------------
