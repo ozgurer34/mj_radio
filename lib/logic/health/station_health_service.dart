@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import '../../data/models/station_model.dart';
 
@@ -10,6 +12,8 @@ class HealthConfig {
   static const recheckInterval = Duration(minutes: 3);
   static const hiddenRecheckInterval = Duration(minutes: 30);
   static const allDownRetryInterval = Duration(seconds: 45);
+  static const resumeMinGap = Duration(seconds: 20);
+  static const connectivityDebounce = Duration(seconds: 1);
   static const hideAfterFailures = 5;
   static const internetProbeUrl = 'https://www.gstatic.com/generate_204';
 }
@@ -35,10 +39,18 @@ class StationHealth {
   });
 }
 
-class StationHealthService extends ChangeNotifier {
+class StationHealthService extends ChangeNotifier with WidgetsBindingObserver {
   final Map<String, StationHealth> _health = {};
   NetworkState _network = NetworkState.unknown;
+
+  List<StationModel> _stations = [];
   bool _running = false;
+  bool _started = false;
+  bool _foreground = true;
+  DateTime? _lastCycle;
+  Timer? _timer;
+  Timer? _debounce;
+  StreamSubscription<List<ConnectivityResult>>? _connSub;
 
   NetworkState get network => _network;
 
@@ -46,8 +58,105 @@ class StationHealthService extends ChangeNotifier {
 
   bool isOk(String id) => healthOf(id).status == StationStatus.ok;
 
-  /// Verilen istasyonları kontrol eder.
-  /// [onlyProblematic] true ise sadece çalışmayan/gizli olanlar denenir.
+  // ------------------------------------------------------------
+  // BAŞLATMA / YAŞAM DÖNGÜSÜ
+  // ------------------------------------------------------------
+
+  /// Açılışta bir kez çağrılır: ilk kontrolü yapar, ardından periyodik,
+  /// uygulamaya dönüş ve internet değişimi tetikleyicilerini devreye alır.
+  void start(List<StationModel> stations) {
+    _stations = stations;
+    if (_started) return;
+    _started = true;
+    WidgetsBinding.instance.addObserver(this);
+    _connSub = Connectivity().onConnectivityChanged.listen(_onConnectivity);
+    unawaited(_cycle(full: true));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _foreground = true;
+      final last = _lastCycle;
+      if (last == null ||
+          DateTime.now().difference(last) > HealthConfig.resumeMinGap) {
+        unawaited(_cycle());
+      } else {
+        _schedule();
+      }
+    } else if (state == AppLifecycleState.paused) {
+      // Arka planda kontrol yok (pil/veri). Çalma hataları zaten yakalanıyor.
+      _foreground = false;
+      _timer?.cancel();
+    }
+  }
+
+  void _onConnectivity(List<ConnectivityResult> results) {
+    final none =
+        results.isEmpty || results.every((r) => r == ConnectivityResult.none);
+    _debounce?.cancel();
+    if (none) {
+      // İnternet yokken tekrar denemek mantıksız: zamanlayıcıyı durdur.
+      _timer?.cancel();
+      _setNetwork(NetworkState.offline);
+      return;
+    }
+    // Bağlantı geri geldi/değişti: kısa bekleyip kontrol et.
+    _debounce = Timer(HealthConfig.connectivityDebounce, () {
+      if (_foreground) unawaited(_cycle());
+    });
+  }
+
+  Future<void> _cycle({bool full = false}) async {
+    _timer?.cancel();
+    _lastCycle = DateTime.now();
+    await checkAll(_stations, onlyProblematic: !full);
+    debugPrint('Sağlık turu bitti: ağ=$_network');
+    _schedule();
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    if (!_foreground) return;
+    if (_network == NetworkState.offline) return;
+
+    final hasProblem = _stations.any((s) => !isOk(s.id));
+    if (_network == NetworkState.online && !hasProblem) return;
+
+    final delay = _network == NetworkState.stationsUnreachable
+        ? HealthConfig.allDownRetryInterval
+        : HealthConfig.recheckInterval;
+    _timer = Timer(delay, () => unawaited(_cycle()));
+  }
+
+  /// Bir istasyon gerçekten çalmaya başladıysa durumunu düzeltir.
+  void markOk(String id) {
+    _health[id] = StationHealth(
+      status: StationStatus.ok,
+      failures: 0,
+      lastChecked: DateTime.now(),
+    );
+    _network = NetworkState.online;
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------
+  // KONTROL
+  // ------------------------------------------------------------
+
+  bool _isDue(StationModel s) {
+    final h = healthOf(s.id);
+    if (h.status == StationStatus.ok) return false;
+    if (h.status == StationStatus.hidden) {
+      final last = h.lastChecked;
+      return last == null ||
+          DateTime.now().difference(last) >= HealthConfig.hiddenRecheckInterval;
+    }
+    return true; // unknown / down
+  }
+
+  /// [onlyProblematic] true ise sadece çalışmayan/bilinmeyen olanlar
+  /// (gizli olanlar 30 dk'da bir) denenir.
   Future<void> checkAll(
     List<StationModel> stations, {
     bool onlyProblematic = false,
@@ -62,9 +171,14 @@ class StationHealthService extends ChangeNotifier {
       }
 
       final targets = onlyProblematic
-          ? stations.where((s) => !isOk(s.id)).toList()
+          ? stations.where(_isDue).toList()
           : stations;
-      if (targets.isEmpty) return;
+
+      if (targets.isEmpty) {
+        // İnternet var, kontrol edilecek bir şey yok.
+        if (stations.any((s) => isOk(s.id))) _setNetwork(NetworkState.online);
+        return;
+      }
 
       // 2) Paralel kontrol
       final results = await Future.wait(
@@ -79,7 +193,6 @@ class StationHealthService extends ChangeNotifier {
 
       final now = DateTime.now();
 
-      // Başarılıları işle
       for (final r in results.where((r) => r.value)) {
         _health[r.key.id] = StationHealth(
           status: StationStatus.ok,
@@ -88,11 +201,10 @@ class StationHealthService extends ChangeNotifier {
         );
       }
 
-      // Hiç çalışan istasyon kaldı mı?
       final anyOk = stations.any((s) => isOk(s.id));
 
       if (!anyOk) {
-        // Hepsi başarısız: istasyon arızası değil ağ sorunu sayılır, sayaç artmaz.
+        // Hepsi başarısız: istasyon arızası değil ağ sorunu sayılır.
         for (final r in results) {
           final old = healthOf(r.key.id);
           _health[r.key.id] = StationHealth(
@@ -105,7 +217,6 @@ class StationHealthService extends ChangeNotifier {
         return;
       }
 
-      // Bazıları çalışıyor: başarısızlar gerçekten sorunlu sayılır.
       for (final r in results.where((r) => !r.value)) {
         final old = healthOf(r.key.id);
         final failures = old.failures + 1;
@@ -128,7 +239,7 @@ class StationHealthService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// İstasyona bağlanır; 2xx + ses benzeri içerik + ilk veri parçası gelirse true.
+  /// 2xx + ses benzeri içerik + ilk veri parçası gelirse true.
   Future<bool> _probe(String url) async {
     if (url.isEmpty) return false;
     final client = http.Client();
@@ -141,7 +252,7 @@ class StationHealthService extends ChangeNotifier {
       if (type.startsWith('text/') ||
           type.contains('json') ||
           type.contains('xml')) {
-        return false; // HTML hata sayfası vb.
+        return false;
       }
 
       final chunk = await res.stream.first.timeout(HealthConfig.checkTimeout);
@@ -150,11 +261,11 @@ class StationHealthService extends ChangeNotifier {
       debugPrint('Sağlık kontrolü başarısız ($url): $e');
       return false;
     } finally {
-      client.close(); // akışı keser, gereksiz veri indirmez
+      client.close();
     }
   }
 
-  /// Gerçek internet erişimi testi (captive portal'ı da yakalar: sadece 204 kabul).
+  /// Gerçek internet erişimi testi (captive portal'ı da yakalar: sadece 204).
   Future<bool> _hasInternet() async {
     try {
       final res = await http
@@ -164,5 +275,14 @@ class StationHealthService extends ChangeNotifier {
     } catch (_) {
       return false;
     }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _debounce?.cancel();
+    _connSub?.cancel();
+    if (_started) WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 }

@@ -16,7 +16,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   StreamSubscription<Map<String, TrackInfo>>? _metaSub;
 
   MyAudioHandler() {
-        _player.playbackEventStream.listen(
+    _player.playbackEventStream.listen(
       _broadcastState,
       onError: (Object e, StackTrace st) => _handlePlaybackError(e),
     );
@@ -70,7 +70,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<void> playStation(StationModel station) async {
-        playbackState.add(
+    playbackState.add(
       playbackState.value.copyWith(
         processingState: AudioProcessingState.loading,
         errorCode: null,
@@ -96,6 +96,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       await _player
           .setUrl(station.streamUrl)
           .timeout(const Duration(seconds: 15));
+      stationHealthService.markOk(station.id);
       _player.play();
     } catch (e) {
       _handlePlaybackError(e);
@@ -165,6 +166,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     await _player.dispose();
     await super.onTaskRemoved();
   }
+
   void _handlePlaybackError(Object e) {
     final message = _describeError(e);
     print("Radyo çalma hatası: $e");
@@ -202,7 +204,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   void _broadcastState(PlaybackEvent event) {
-        if (playbackState.value.processingState == AudioProcessingState.error &&
+    if (playbackState.value.processingState == AudioProcessingState.error &&
         _player.processingState == ProcessingState.idle) {
       return;
     }

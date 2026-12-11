@@ -75,8 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
     metadataService.setAlbumDatabase(albums);
     metadataService.startGlobalTracking(stations);
 
-    // Arka planda sağlık kontrolü: sonucu beklemeden listeyi göster.
-    unawaited(stationHealthService.checkAll(stations));
+    stationHealthService.start(stations);
 
     return stations;
   }
