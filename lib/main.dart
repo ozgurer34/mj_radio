@@ -8,8 +8,6 @@ import 'presentation/screens/home_screen.dart';
 import 'presentation/screens/splash_screen.dart';
 import 'presentation/theme/app_colors.dart';
 import 'presentation/theme/app_theme.dart';
-import 'data/services/json_service.dart';
-import 'service_locator.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,15 +22,7 @@ void main() async {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
-  // GEÇİCİ: sağlık kontrolü test çıktısı
-  JsonService().fetchStations().then((stations) async {
-    await stationHealthService.checkAll(stations);
-    debugPrint('AĞ DURUMU: ${stationHealthService.network}');
-    for (final s in stations) {
-      final h = stationHealthService.healthOf(s.id);
-      debugPrint('${s.id}: ${h.status.name} (hata: ${h.failures})');
-    }
-  });
+
   runApp(const MjjRadioApp());
 }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
@@ -9,6 +11,7 @@ import '../../data/models/track_info.dart';
 import '../../data/services/json_service.dart';
 import '../../data/services/on_this_day_service.dart';
 import '../../data/services/update_service.dart';
+import '../../logic/health/station_health_service.dart';
 import '../../service_locator.dart';
 import '../theme/app_colors.dart';
 import '../widgets/on_this_day_startup_modal.dart';
@@ -71,6 +74,10 @@ class _HomeScreenState extends State<HomeScreen> {
     metadataService.setLocalDatabase(songs);
     metadataService.setAlbumDatabase(albums);
     metadataService.startGlobalTracking(stations);
+
+    // Arka planda sağlık kontrolü: sonucu beklemeden listeyi göster.
+    unawaited(stationHealthService.checkAll(stations));
+
     return stations;
   }
 
@@ -249,9 +256,13 @@ class _CoverTintBackgroundState extends State<_CoverTintBackground> {
 
     final hsl = HSLColor.fromColor(source);
     return hsl
-        .withSaturation(hsl.saturation.clamp(0.0, _kTintMaxSaturation).toDouble())
+        .withSaturation(
+          hsl.saturation.clamp(0.0, _kTintMaxSaturation).toDouble(),
+        )
         .withLightness(
-          hsl.lightness.clamp(_kTintMinLightness, _kTintMaxLightness).toDouble(),
+          hsl.lightness
+              .clamp(_kTintMinLightness, _kTintMaxLightness)
+              .toDouble(),
         )
         .toColor();
   }
@@ -329,8 +340,36 @@ class _StationList extends StatelessWidget {
     );
   }
 
+  bool _isDown(StationModel s) {
+    final st = stationHealthService.healthOf(s.id).status;
+    return st == StationStatus.down || st == StationStatus.hidden;
+  }
+
+  /// Çalışanlar önde, çalışmayanlar (down/hidden) sonda. Kendi içlerinde
+  /// orijinal sıra korunur (indeksle karşılaştırarak kararlı sıralama).
+  List<StationModel> _sorted() {
+    final indexed = stations.asMap().entries.toList()
+      ..sort((a, b) {
+        final byDown = (_isDown(a.value) ? 1 : 0).compareTo(
+          _isDown(b.value) ? 1 : 0,
+        );
+        return byDown != 0 ? byDown : a.key.compareTo(b.key);
+      });
+    return indexed.map((e) => e.value).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Sağlık durumu değişince liste yeniden sıralanır.
+    return ListenableBuilder(
+      listenable: stationHealthService,
+      builder: (context, _) => _buildList(context),
+    );
+  }
+
+  Widget _buildList(BuildContext context) {
+    final sortedStations = _sorted();
+
     return StreamBuilder<Map<String, TrackInfo>>(
       stream: metadataService.globalStream,
       initialData: const {},
@@ -367,15 +406,16 @@ class _StationList extends StatelessWidget {
                       child: ListView.builder(
                         physics: const BouncingScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                        itemCount: stations.length,
+                        itemCount: sortedStations.length,
                         itemBuilder: (context, index) {
-                          final station = stations[index];
+                          final station = sortedStations[index];
                           final track = metaMap[station.id];
                           final isActive = active?.id == station.id;
 
                           return _StationRow(
                             station: station,
                             track: track,
+                            isDown: _isDown(station),
                             isActive: isActive,
                             isPlaying: isActive && isPlaying,
                             onTap: () {
@@ -422,6 +462,7 @@ class _StationList extends StatelessWidget {
 class _StationRow extends StatelessWidget {
   final StationModel station;
   final TrackInfo? track;
+  final bool isDown;
   final bool isActive;
   final bool isPlaying;
   final VoidCallback onTap;
@@ -430,6 +471,7 @@ class _StationRow extends StatelessWidget {
   const _StationRow({
     required this.station,
     required this.track,
+    required this.isDown,
     required this.isActive,
     required this.isPlaying,
     required this.onTap,
@@ -442,58 +484,61 @@ class _StationRow extends StatelessWidget {
     // Önce çalan parçanın kapağı, yoksa radyo logosu.
     final coverUrl = track?.coverUrl ?? station.imageUrl;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Material(
-        color: isActive
-            ? Colors.white.withValues(alpha: 0.07)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                _Artwork(url: coverUrl, size: 52, radius: 12),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: isActive
-                              ? AppColors.accentSoft
-                              : AppColors.textMain,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
+    return Opacity(
+      opacity: isDown && !isActive ? 0.4 : 1.0,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Material(
+          color: isActive
+              ? Colors.white.withValues(alpha: 0.07)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  _Artwork(url: coverUrl, size: 52, radius: 12),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isActive
+                                ? AppColors.accentSoft
+                                : AppColors.textMain,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        station.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textSub,
-                          fontSize: 12,
+                        const SizedBox(height: 2),
+                        Text(
+                          station.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textSub,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                _RoundButton(
-                  isActive: isActive,
-                  isPlaying: isPlaying,
-                  onTap: onButton,
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  _RoundButton(
+                    isActive: isActive,
+                    isPlaying: isPlaying,
+                    onTap: onButton,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
