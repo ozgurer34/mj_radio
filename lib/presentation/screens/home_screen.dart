@@ -483,9 +483,10 @@ class _StationRow extends StatelessWidget {
     final title = track?.title ?? station.desc ?? station.name;
     // Önce çalan parçanın kapağı, yoksa radyo logosu.
     final coverUrl = track?.coverUrl ?? station.imageUrl;
+    final unavailable = isDown && !isActive;
 
     return Opacity(
-      opacity: isDown && !isActive ? 0.4 : 1.0,
+      opacity: isDown && !isActive ? 0.55 : 1.0,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Material(
@@ -507,15 +508,19 @@ class _StationRow extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          title,
+                          unavailable ? 'Currently unavailable' : title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: isActive
-                                ? AppColors.accentSoft
-                                : AppColors.textMain,
+                            color: unavailable
+                                ? const Color(0xFFFFB74D)
+                                : (isActive
+                                      ? AppColors.accentSoft
+                                      : AppColors.textMain),
                             fontSize: 15,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: unavailable
+                                ? FontWeight.w600
+                                : FontWeight.w500,
                           ),
                         ),
                         const SizedBox(height: 2),
