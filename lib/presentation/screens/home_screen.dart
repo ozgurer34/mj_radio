@@ -368,6 +368,7 @@ class _StationList extends StatelessWidget {
 
   Widget _buildList(BuildContext context) {
     final sortedStations = _sorted();
+    final offline = stationHealthService.offlineVisible;
 
     return StreamBuilder<Map<String, TrackInfo>>(
       stream: metadataService.globalStream,
@@ -402,37 +403,49 @@ class _StationList extends StatelessWidget {
                 return Column(
                   children: [
                     Expanded(
-                      child: ListView.builder(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                        itemCount: sortedStations.length,
-                        itemBuilder: (context, index) {
-                          final station = sortedStations[index];
-                          final track = metaMap[station.id];
-                          final isActive = active?.id == station.id;
+                      child: Stack(
+                        children: [
+                          ListView.builder(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                            itemCount: sortedStations.length,
+                            itemBuilder: (context, index) {
+                              final station = sortedStations[index];
+                              final track = metaMap[station.id];
+                              final isActive = active?.id == station.id;
 
-                          return _StationRow(
-                            station: station,
-                            track: track,
-                            isDown: _isDown(station),
-                            isActive: isActive,
-                            isPlaying: isActive && isPlaying,
-                            onTap: () {
-                              if (isActive) {
-                                _openPlayer(context, station, track);
-                              } else {
-                                _play(station);
-                              }
+                              return _StationRow(
+                                station: station,
+                                track: track,
+                                isDown: _isDown(station),
+                                offline: offline,
+                                isActive: isActive,
+                                isPlaying: isActive && isPlaying,
+                                onTap: () {
+                                  if (isActive) {
+                                    _openPlayer(context, station, track);
+                                  } else {
+                                    _play(station);
+                                  }
+                                },
+                                onButton: () {
+                                  if (isActive) {
+                                    _togglePlayback(isPlaying);
+                                  } else {
+                                    _play(station);
+                                  }
+                                },
+                              );
                             },
-                            onButton: () {
-                              if (isActive) {
-                                _togglePlayback(isPlaying);
-                              } else {
-                                _play(station);
-                              }
-                            },
-                          );
-                        },
+                          ),
+                          // Listeyi itmeden üstüne biner, tıklamayı engellemez.
+                          Positioned(
+                            top: 6,
+                            left: 16,
+                            right: 16,
+                            child: _OfflineBanner(visible: offline),
+                          ),
+                        ],
                       ),
                     ),
                     if (active != null)
@@ -456,12 +469,57 @@ class _StationList extends StatelessWidget {
 }
 
 // ============================================================
+// İNTERNET YOK ŞERİDİ
+// ============================================================
+
+/// Animasyonsuz, sadece yumuşak fade. Tıklamayı geçirir.
+class _OfflineBanner extends StatelessWidget {
+  final bool visible;
+
+  const _OfflineBanner({required this.visible});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedOpacity(
+        opacity: visible ? 1.0 : 0.0,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceHigh.withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.wifi_off_rounded, size: 16, color: Color(0xFFFFB74D)),
+              SizedBox(width: 8),
+              Text(
+                'No internet connection',
+                style: TextStyle(
+                  color: Color(0xFFFFB74D),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
 // SATIR
 // ============================================================
 class _StationRow extends StatelessWidget {
   final StationModel station;
   final TrackInfo? track;
   final bool isDown;
+  final bool offline;
   final bool isActive;
   final bool isPlaying;
   final VoidCallback onTap;
@@ -471,6 +529,7 @@ class _StationRow extends StatelessWidget {
     required this.station,
     required this.track,
     required this.isDown,
+    required this.offline,
     required this.isActive,
     required this.isPlaying,
     required this.onTap,
@@ -482,10 +541,13 @@ class _StationRow extends StatelessWidget {
     final title = track?.title ?? station.desc ?? station.name;
     // Önce çalan parçanın kapağı, yoksa radyo logosu.
     final coverUrl = track?.coverUrl ?? station.imageUrl;
-    final unavailable = isDown && !isActive;
+    // Etiket sadece gerçekten bozuk istasyonlarda; internet yokken yalnızca soluk.
+    final unavailable = isDown && !isActive && !offline;
+    final dimmed = (isDown || offline) && !isActive;
 
-    return Opacity(
-      opacity: isDown && !isActive ? 0.55 : 1.0,
+    return AnimatedOpacity(
+      opacity: dimmed ? 0.55 : 1.0,
+      duration: const Duration(milliseconds: 400),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Material(

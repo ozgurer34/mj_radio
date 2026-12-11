@@ -50,6 +50,11 @@ class StationHealthService extends ChangeNotifier with WidgetsBindingObserver {
   DateTime? _lastCycle;
   Timer? _timer;
   Timer? _debounce;
+  Timer? _offlineTimer;
+  bool _offlineVisible = false;
+
+  /// İnternet yokluğu birkaç sn sürdüyse true (şerit + soluk liste için).
+  bool get offlineVisible => _offlineVisible;
   StreamSubscription<List<ConnectivityResult>>? _connSub;
 
   NetworkState get network => _network;
@@ -136,8 +141,7 @@ class StationHealthService extends ChangeNotifier with WidgetsBindingObserver {
       failures: 0,
       lastChecked: DateTime.now(),
     );
-    _network = NetworkState.online;
-    notifyListeners();
+    _setNetwork(NetworkState.online);
   }
 
   /// Çalma başarısız oldu. İnternet varsa istasyon "down" işaretlenir ve
@@ -314,6 +318,19 @@ class StationHealthService extends ChangeNotifier with WidgetsBindingObserver {
 
   void _setNetwork(NetworkState s) {
     _network = s;
+    if (s == NetworkState.offline) {
+      if (!_offlineVisible && !(_offlineTimer?.isActive ?? false)) {
+        _offlineTimer = Timer(const Duration(seconds: 3), () {
+          if (_network == NetworkState.offline) {
+            _offlineVisible = true;
+            notifyListeners();
+          }
+        });
+      }
+    } else {
+      _offlineTimer?.cancel();
+      _offlineVisible = false;
+    }
     notifyListeners();
   }
 
@@ -359,6 +376,7 @@ class StationHealthService extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _timer?.cancel();
     _debounce?.cancel();
+    _offlineTimer?.cancel();
     _connSub?.cancel();
     if (_started) WidgetsBinding.instance.removeObserver(this);
     super.dispose();
