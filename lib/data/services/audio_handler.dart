@@ -16,7 +16,10 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   StreamSubscription<Map<String, TrackInfo>>? _metaSub;
 
   MyAudioHandler() {
-    _player.playbackEventStream.listen(_broadcastState);
+        _player.playbackEventStream.listen(
+      _broadcastState,
+      onError: (Object e, StackTrace st) => _handlePlaybackError(e),
+    );
     _listenToMetadata();
 
     // --- YENİ EKLENEN ICY DİNLEYİCİSİ (Sıfır Gecikme İçin) ---
@@ -67,6 +70,13 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<void> playStation(StationModel station) async {
+        playbackState.add(
+      playbackState.value.copyWith(
+        processingState: AudioProcessingState.loading,
+        errorCode: null,
+        errorMessage: null,
+      ),
+    );
     _activeStationId = station.id;
     metadataService.setActiveStation(station.id);
 
@@ -83,10 +93,12 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     mediaItem.add(item);
 
     try {
-      await _player.setUrl(station.streamUrl);
+      await _player
+          .setUrl(station.streamUrl)
+          .timeout(const Duration(seconds: 15));
       _player.play();
     } catch (e) {
-      print("Radyo çalma hatası: $e");
+      _handlePlaybackError(e);
     }
   }
 
@@ -153,8 +165,47 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     await _player.dispose();
     await super.onTaskRemoved();
   }
+  void _handlePlaybackError(Object e) {
+    final message = _describeError(e);
+    print("Radyo çalma hatası: $e");
+    _player.stop();
+    playbackState.add(
+      playbackState.value.copyWith(
+        processingState: AudioProcessingState.error,
+        playing: false,
+        errorCode: 0,
+        errorMessage: message,
+      ),
+    );
+  }
+
+  String _describeError(Object e) {
+    if (e is TimeoutException) {
+      return "Yayın sunucusu zamanında yanıt vermedi. Bu istasyona şu an ulaşılamıyor.";
+    }
+    if (e is PlayerException || e is PlayerInterruptedException) {
+      final text = e.toString().toLowerCase();
+      if (text.contains('403') || text.contains('451')) {
+        return "Bu yayına bölgenizden erişim engellenmiş olabilir.";
+      }
+      if (text.contains('404') || text.contains('410')) {
+        return "Yayın adresi bulunamadı. İstasyon taşınmış olabilir.";
+      }
+      if (text.contains('ssl') || text.contains('cert')) {
+        return "Güvenli bağlantı kurulamadı.";
+      }
+    }
+    if (e is SocketException) {
+      return "İnternet bağlantınızı kontrol edin.";
+    }
+    return "Yayın şu an çalmıyor. Lütfen başka bir istasyon deneyin.";
+  }
 
   void _broadcastState(PlaybackEvent event) {
+        if (playbackState.value.processingState == AudioProcessingState.error &&
+        _player.processingState == ProcessingState.idle) {
+      return;
+    }
     final playing = _player.playing;
     playbackState.add(
       playbackState.value.copyWith(
