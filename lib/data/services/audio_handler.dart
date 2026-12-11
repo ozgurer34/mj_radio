@@ -15,6 +15,10 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   String? _activeStationId;
   StreamSubscription<Map<String, TrackInfo>>? _metaSub;
 
+  /// Her yeni istasyon seçiminde artar; eski denemeleri iptal etmek için.
+  int _playToken = 0;
+  Object? _lastError;
+
   MyAudioHandler() {
     _player.playbackEventStream.listen(
       _broadcastState,
@@ -69,7 +73,53 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     });
   }
 
+  /// İstasyonu çalar. Başarısız olursa listedeki sıradaki çalışan istasyona
+  /// geçer, kullanıcıya küçük bir toast ile haber verir.
   Future<void> playStation(StationModel station) async {
+    final token = ++_playToken;
+    final tried = <String>{};
+    StationModel? current = station;
+
+    while (current != null) {
+      tried.add(current.id);
+      final ok = await _tryPlay(current);
+      if (token != _playToken) return; // Bu arada başka istasyon seçildi.
+
+      if (ok) {
+        if (current.id != station.id) {
+          showAppMessage(
+            '${station.name} is unavailable. Switched to ${current.name}.',
+          );
+        }
+        return;
+      }
+
+      final hasInternet = await stationHealthService.reportPlayFailure(
+        current.id,
+      );
+      if (token != _playToken) return;
+
+      if (!hasInternet) {
+        // İnternet yok: diğer istasyonları denemek anlamsız.
+        _handlePlaybackError(_lastError ?? const SocketException('offline'));
+        showAppMessage('Check your internet connection.');
+        return;
+      }
+
+      current = stationHealthService.nextCandidate(current.id, tried);
+    }
+
+    // Denenecek istasyon kalmadı.
+    _handlePlaybackError(_lastError ?? Exception('No station available'));
+    showAppMessage(
+      tried.length == 1
+          ? '${station.name} is currently unavailable.'
+          : 'Streams are currently unavailable. Please try again later.',
+    );
+  }
+
+  /// Tek bir istasyonu dener. Başarılıysa true döner, hata fırlatmaz.
+  Future<bool> _tryPlay(StationModel station) async {
     playbackState.add(
       playbackState.value.copyWith(
         processingState: AudioProcessingState.loading,
@@ -98,8 +148,12 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           .timeout(const Duration(seconds: 15));
       stationHealthService.markOk(station.id);
       _player.play();
+      return true;
     } catch (e) {
-      _handlePlaybackError(e);
+      print("Radyo çalma hatası (${station.id}): $e");
+      _lastError = e;
+      await _player.stop();
+      return false;
     }
   }
 
@@ -183,24 +237,24 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   String _describeError(Object e) {
     if (e is TimeoutException) {
-      return "Yayın sunucusu zamanında yanıt vermedi. Bu istasyona şu an ulaşılamıyor.";
+      return "The stream server did not respond in time.";
     }
     if (e is PlayerException || e is PlayerInterruptedException) {
       final text = e.toString().toLowerCase();
       if (text.contains('403') || text.contains('451')) {
-        return "Bu yayına bölgenizden erişim engellenmiş olabilir.";
+        return "This stream may be blocked in your region.";
       }
       if (text.contains('404') || text.contains('410')) {
-        return "Yayın adresi bulunamadı. İstasyon taşınmış olabilir.";
+        return "Stream address not found. The station may have moved.";
       }
       if (text.contains('ssl') || text.contains('cert')) {
-        return "Güvenli bağlantı kurulamadı.";
+        return "Could not establish a secure connection.";
       }
     }
     if (e is SocketException) {
-      return "İnternet bağlantınızı kontrol edin.";
+      return "Check your internet connection.";
     }
-    return "Yayın şu an çalmıyor. Lütfen başka bir istasyon deneyin.";
+    return "This stream is not playing right now.";
   }
 
   void _broadcastState(PlaybackEvent event) {

@@ -140,6 +140,40 @@ class StationHealthService extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Çalma başarısız oldu. İnternet varsa istasyon "down" işaretlenir ve
+  /// true döner. İnternet yoksa istasyona dokunulmaz, false döner.
+  Future<bool> reportPlayFailure(String id) async {
+    if (!await _hasInternet()) {
+      _setNetwork(NetworkState.offline);
+      return false;
+    }
+    final old = healthOf(id);
+    _health[id] = StationHealth(
+      status: old.status == StationStatus.hidden
+          ? StationStatus.hidden
+          : StationStatus.down,
+      failures: old.failures,
+      lastChecked: DateTime.now(),
+    );
+    notifyListeners();
+    // Zamanlayıcı kapalıysa (her şey ok sanılıyordu) yeniden kontrol planla.
+    if (_timer == null || !_timer!.isActive) _schedule();
+    return true;
+  }
+
+  /// Listede [failedId]'den sonra gelen, denenmemiş ve bozuk işaretli
+  /// olmayan ilk istasyon (sona gelince başa döner). Yoksa null.
+  StationModel? nextCandidate(String failedId, Set<String> tried) {
+    if (_stations.isEmpty) return null;
+    final start = _stations.indexWhere((s) => s.id == failedId);
+    for (var i = 1; i <= _stations.length; i++) {
+      final s = _stations[(start + i) % _stations.length];
+      if (tried.contains(s.id)) continue;
+      final st = healthOf(s.id).status;
+      if (st == StationStatus.ok || st == StationStatus.unknown) return s;
+    }
+    return null;
+  }
   // ------------------------------------------------------------
   // KONTROL
   // ------------------------------------------------------------
