@@ -289,8 +289,6 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Future<bool> _attemptReconnect(StationModel station, int token) async {
     _connecting = true;
     try {
-      // GEÇİCİ TEST SATIRI (testten sonra sil):
-      // if (station.id == 'ilove_mj') throw Exception('test kopma');
 
       await _player
           .setUrl(station.streamUrl)
