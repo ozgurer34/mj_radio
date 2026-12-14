@@ -14,6 +14,7 @@ import '../../data/services/update_service.dart';
 import '../../logic/health/station_health_service.dart';
 import '../../service_locator.dart';
 import '../theme/app_colors.dart';
+import '../widgets/smart_equalizer.dart';
 import '../widgets/on_this_day_startup_modal.dart';
 import 'library_screen.dart';
 import 'on_this_day_screen.dart';
@@ -140,32 +141,32 @@ class _HomeScreenState extends State<HomeScreen> {
       body: _CoverTintBackground(
         coverUrl: _activeCover,
         child: SafeArea(
-          child: Column(
-            children: [
-              _buildHeader(),
-              Expanded(
-                child: FutureBuilder<List<StationModel>>(
-                  future: _stationsFuture,
-                  builder: (context, snapshot) {
-                    if (snapshot.hasError) {
-                      return const Center(
-                        child: Text(
-                          'Could not load stations.',
-                          style: TextStyle(color: AppColors.textSub),
-                        ),
-                      );
-                    }
-                    if (!snapshot.hasData) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    return _StationList(
-                      stations: snapshot.data!,
-                      activeCover: _activeCover,
-                    );
-                  },
-                ),
-              ),
-            ],
+          child: FutureBuilder<List<StationModel>>(
+            future: _stationsFuture,
+            builder: (context, snapshot) {
+              if (snapshot.hasError || !snapshot.hasData) {
+                return Column(
+                  children: [
+                    _buildHeader(),
+                    Expanded(
+                      child: Center(
+                        child: snapshot.hasError
+                            ? const Text(
+                                'Could not load stations.',
+                                style: TextStyle(color: AppColors.textSub),
+                              )
+                            : const CircularProgressIndicator(),
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return _StationList(
+                header: _buildHeader(),
+                stations: snapshot.data!,
+                activeCover: _activeCover,
+              );
+            },
           ),
         ),
       ),
@@ -292,10 +293,17 @@ class _CoverTintBackgroundState extends State<_CoverTintBackground> {
 // İSTASYON LİSTESİ + MİNİ OYNATICI
 // ============================================================
 class _StationList extends StatelessWidget {
+  /// Üst başlık (MJJ Radio + ikonlar). Dikeyde listenin üstünde,
+  /// yatayda sol panelin üstünde gösterilir.
+  final Widget header;
   final List<StationModel> stations;
   final ValueNotifier<String?> activeCover;
 
-  const _StationList({required this.stations, required this.activeCover});
+  const _StationList({
+    required this.header,
+    required this.stations,
+    required this.activeCover,
+  });
 
   Future<void> _play(StationModel station) async {
     try {
@@ -397,67 +405,137 @@ class _StationList extends StatelessWidget {
             return StreamBuilder<PlaybackState>(
               stream: audioHandler.playbackState,
               builder: (context, playbackSnapshot) {
-                final isPlaying =
-                    active != null && (playbackSnapshot.data?.playing ?? false);
+                final ps = playbackSnapshot.data?.processingState;
+                final playing = playbackSnapshot.data?.playing ?? false;
+                final isPlaying = active != null && playing;
+                // Bağlanıyor / arabelleğe alıyor: spinner.
+                final isLoading =
+                    active != null &&
+                    (ps == AudioProcessingState.loading ||
+                        ps == AudioProcessingState.buffering);
+                // Ses gerçekten gelmeye başladı: ekolayzır.
+                final hasSound = isPlaying && ps == AudioProcessingState.ready;
 
-                return Column(
+                final listPane = Stack(
                   children: [
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          ListView.builder(
-                            physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                            itemCount: sortedStations.length,
-                            itemBuilder: (context, index) {
-                              final station = sortedStations[index];
-                              final track = metaMap[station.id];
-                              final isActive = active?.id == station.id;
+                    ListView.builder(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                      itemCount: sortedStations.length,
+                      itemBuilder: (context, index) {
+                        final station = sortedStations[index];
+                        final track = metaMap[station.id];
+                        final isActive = active?.id == station.id;
 
-                              return _StationRow(
-                                station: station,
-                                track: track,
-                                isDown: _isDown(station),
-                                offline: offline,
-                                isActive: isActive,
-                                isPlaying: isActive && isPlaying,
-                                onTap: () {
-                                  if (isActive) {
-                                    _openPlayer(context, station, track);
-                                  } else {
-                                    _play(station);
-                                  }
-                                },
-                                onButton: () {
-                                  if (isActive) {
-                                    _togglePlayback(isPlaying);
-                                  } else {
-                                    _play(station);
-                                  }
-                                },
-                              );
-                            },
-                          ),
-                          // Listeyi itmeden üstüne biner, tıklamayı engellemez.
-                          Positioned(
-                            top: 6,
-                            left: 16,
-                            right: 16,
-                            child: _OfflineBanner(visible: offline),
-                          ),
-                        ],
-                      ),
+                        return _StationRow(
+                          station: station,
+                          track: track,
+                          isDown: _isDown(station),
+                          offline: offline,
+                          isActive: isActive,
+                          isPlaying: isActive && isPlaying,
+                          isLoading: isActive && isLoading,
+                          hasSound: isActive && hasSound,
+                          onTap: () {
+                            if (isActive) {
+                              _openPlayer(context, station, track);
+                            } else {
+                              _play(station);
+                            }
+                          },
+                          onButton: () {
+                            if (isActive) {
+                              _togglePlayback(isPlaying);
+                            } else {
+                              _play(station);
+                            }
+                          },
+                        );
+                      },
                     ),
-                    if (active != null)
-                      _MiniPlayer(
-                        station: active,
-                        track: metaMap[active.id],
-                        isPlaying: isPlaying,
-                        onOpen: () =>
-                            _openPlayer(context, active, metaMap[active.id]),
-                        onToggle: () => _togglePlayback(isPlaying),
-                      ),
+                    // Listeyi itmeden üstüne biner, tıklamayı engellemez.
+                    Positioned(
+                      top: 6,
+                      left: 16,
+                      right: 16,
+                      child: _OfflineBanner(visible: offline),
+                    ),
                   ],
+                );
+
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final landscape =
+                        constraints.maxWidth > constraints.maxHeight;
+
+                    // ── DİKEY: başlık, liste, altta mini oynatıcı ──
+                    if (!landscape) {
+                      return Column(
+                        children: [
+                          header,
+                          Expanded(child: listPane),
+                          if (active != null)
+                            _MiniPlayer(
+                              station: active,
+                              track: metaMap[active.id],
+                              isPlaying: isPlaying,
+                              isLoading: isLoading,
+                              hasSound: hasSound,
+                              onOpen: () => _openPlayer(
+                                context,
+                                active,
+                                metaMap[active.id],
+                              ),
+                              onToggle: () => _togglePlayback(isPlaying),
+                            ),
+                        ],
+                      );
+                    }
+
+                    // ── YATAY: solda başlık + "şu an çalıyor", sağda liste ──
+                    final leftW = (constraints.maxWidth * 0.38)
+                        .clamp(280.0, 380.0)
+                        .toDouble();
+                    return Row(
+                      children: [
+                        SizedBox(
+                          width: leftW,
+                          child: Column(
+                            children: [
+                              header,
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    0,
+                                    16,
+                                    12,
+                                  ),
+                                  child: active == null
+                                      ? const _NowPlayingPlaceholder()
+                                      : _NowPlayingCard(
+                                          station: active,
+                                          track: metaMap[active.id],
+                                          isPlaying: isPlaying,
+                                          isLoading: isLoading,
+                                          hasSound: hasSound,
+                                          onOpen: () => _openPlayer(
+                                            context,
+                                            active,
+                                            metaMap[active.id],
+                                          ),
+                                          onToggle: () =>
+                                              _togglePlayback(isPlaying),
+                                        ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(child: listPane),
+                      ],
+                    );
+                  },
                 );
               },
             );
@@ -522,6 +600,8 @@ class _StationRow extends StatelessWidget {
   final bool offline;
   final bool isActive;
   final bool isPlaying;
+  final bool isLoading;
+  final bool hasSound;
   final VoidCallback onTap;
   final VoidCallback onButton;
 
@@ -532,6 +612,8 @@ class _StationRow extends StatelessWidget {
     required this.offline,
     required this.isActive,
     required this.isPlaying,
+    required this.isLoading,
+    required this.hasSound,
     required this.onTap,
     required this.onButton,
   });
@@ -598,6 +680,10 @@ class _StationRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
+                  if (isActive) ...[
+                    _PlayStatus(isLoading: isLoading, hasSound: hasSound),
+                    const SizedBox(width: 8),
+                  ],
                   _RoundButton(
                     isActive: isActive,
                     isPlaying: isPlaying,
@@ -620,6 +706,8 @@ class _MiniPlayer extends StatelessWidget {
   final StationModel station;
   final TrackInfo? track;
   final bool isPlaying;
+  final bool isLoading;
+  final bool hasSound;
   final VoidCallback onOpen;
   final VoidCallback onToggle;
 
@@ -627,6 +715,8 @@ class _MiniPlayer extends StatelessWidget {
     required this.station,
     required this.track,
     required this.isPlaying,
+    required this.isLoading,
+    required this.hasSound,
     required this.onOpen,
     required this.onToggle,
   });
@@ -693,6 +783,8 @@ class _MiniPlayer extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
+                _PlayStatus(isLoading: isLoading, hasSound: hasSound),
+                const SizedBox(width: 8),
                 _RoundButton(
                   isActive: true,
                   isPlaying: isPlaying,
@@ -702,6 +794,191 @@ class _MiniPlayer extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// OYNATMA DURUMU (spinner / ekolayzır) + YATAY "ŞU AN ÇALIYOR"
+// ============================================================
+
+/// Sabit boyutlu yuva: bağlanırken dönen halka, ses gelince ekolayzır,
+/// diğer durumlarda boş. Yuva sabit olduğu için düzen kaymaz.
+class _PlayStatus extends StatelessWidget {
+  final bool isLoading;
+  final bool hasSound;
+
+  const _PlayStatus({required this.isLoading, required this.hasSound});
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget child;
+    if (isLoading) {
+      child = SizedBox(
+        key: const ValueKey('loading'),
+        width: 16,
+        height: 16,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: AppColors.accentSoft,
+        ),
+      );
+    } else if (hasSound) {
+      child = SmartEqualizer(
+        key: const ValueKey('eq'),
+        isPlaying: true,
+        color: AppColors.accentSoft,
+        barCount: 5,
+        barWidth: 2.5,
+        barMargin: 1.0,
+        minHeight: 3.0,
+        amplitude: 14.0,
+      );
+    } else {
+      child = const SizedBox.shrink(key: ValueKey('none'));
+    }
+
+    return SizedBox(
+      width: 28,
+      height: 22,
+      child: Center(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Yatay düzende sol panel: büyük kapak, parça/radyo adı, durum, oynat butonu.
+class _NowPlayingCard extends StatelessWidget {
+  final StationModel station;
+  final TrackInfo? track;
+  final bool isPlaying;
+  final bool isLoading;
+  final bool hasSound;
+  final VoidCallback onOpen;
+  final VoidCallback onToggle;
+
+  const _NowPlayingCard({
+    required this.station,
+    required this.track,
+    required this.isPlaying,
+    required this.isLoading,
+    required this.hasSound,
+    required this.onOpen,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final title = track?.title ?? station.desc ?? station.name;
+    final coverUrl = track?.coverUrl ?? station.imageUrl;
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        // Kapak: kalan yüksekliğe ve genişliğe göre kare.
+        var side = c.maxHeight - 124;
+        if (side > c.maxWidth) side = c.maxWidth;
+        if (side > 280) side = 280;
+        if (side < 96) side = 96;
+
+        return Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: side,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onOpen,
+                    child: Hero(
+                      tag: 'cover_${station.id}',
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: _Artwork(url: coverUrl, size: side, radius: 18),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onOpen,
+                    child: Column(
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.textMain,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          station.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.textSub,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _PlayStatus(isLoading: isLoading, hasSound: hasSound),
+                      const SizedBox(width: 12),
+                      _RoundButton(
+                        isActive: true,
+                        isPlaying: isPlaying,
+                        onTap: onToggle,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Henüz radyo seçilmediyse yatay sol panelde gösterilir.
+class _NowPlayingPlaceholder extends StatelessWidget {
+  const _NowPlayingPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.radio_rounded,
+            size: 40,
+            color: AppColors.textSub.withValues(alpha: 0.5),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Select a station',
+            style: TextStyle(color: AppColors.textSub, fontSize: 13),
+          ),
+        ],
       ),
     );
   }
