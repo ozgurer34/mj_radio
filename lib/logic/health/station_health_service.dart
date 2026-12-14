@@ -125,12 +125,28 @@ class StationHealthService extends ChangeNotifier with WidgetsBindingObserver {
     if (!_foreground) return;
     if (_network == NetworkState.offline) return;
 
-    final hasProblem = _stations.any((s) => !isOk(s.id));
-    if (_network == NetworkState.online && !hasProblem) return;
+    // Sık denenmesi gerekenler (bilinmiyor/çalışmıyor) ile gizlenenler ayrı.
+    final hasActiveProblem = _stations.any((s) {
+      final st = healthOf(s.id).status;
+      return st == StationStatus.unknown || st == StationStatus.down;
+    });
+    final hasHidden = _stations.any(
+      (s) => healthOf(s.id).status == StationStatus.hidden,
+    );
+    if (_network == NetworkState.online && !hasActiveProblem && !hasHidden) {
+      return;
+    }
 
-    final delay = _network == NetworkState.stationsUnreachable
-        ? HealthConfig.allDownRetryInterval
-        : HealthConfig.recheckInterval;
+    final Duration delay;
+    if (_network == NetworkState.stationsUnreachable) {
+      delay = HealthConfig.allDownRetryInterval;
+    } else if (_network == NetworkState.online && !hasActiveProblem) {
+      // Yalnız gizli istasyonlar kaldı: 3 dk'da bir boşuna internet testi
+      // yapmak yerine 30 dk bekle (+5 sn: _isDue eşiğini kesin geçsin).
+      delay = HealthConfig.hiddenRecheckInterval + const Duration(seconds: 5);
+    } else {
+      delay = HealthConfig.recheckInterval;
+    }
     _timer = Timer(delay, () => unawaited(_cycle()));
   }
 

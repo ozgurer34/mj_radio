@@ -387,6 +387,15 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Future<void> play() {
     _wantPlaying = true;
     if (_recovering) return Future.value(); // Toparlanma zaten sürüyor.
+
+    // Hata ya da pes sonrası oynatıcı boşta kalmıştır; _player.play() tek
+    // başına bir şey yapmaz. İstasyonu baştan, taze bağlantıyla başlat.
+    // (Mini oynatıcı, bildirim ve kulaklık tuşu hepsi bu yoldan geçer.)
+    final station = _activeStation;
+    if (station != null &&
+        playbackState.value.processingState == AudioProcessingState.error) {
+      return playStation(station);
+    }
     return _player.play();
   }
 

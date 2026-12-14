@@ -352,6 +352,11 @@ class _StationList extends StatelessWidget {
     return st == StationStatus.down || st == StationStatus.hidden;
   }
 
+  /// 5 başarısızlıktan sonra gizlenen istasyon (30 dk'da bir tekrar denenir,
+  /// düzelirse servis durumunu ok yapar ve listeye kendiliğinden döner).
+  bool _isHidden(StationModel s) =>
+      stationHealthService.healthOf(s.id).status == StationStatus.hidden;
+
   /// Çalışanlar önde, çalışmayanlar (down/hidden) sonda. Kendi içlerinde
   /// orijinal sıra korunur (indeksle karşılaştırarak kararlı sıralama).
   List<StationModel> _sorted() {
@@ -377,6 +382,15 @@ class _StationList extends StatelessWidget {
   Widget _buildList(BuildContext context) {
     final sortedStations = _sorted();
     final offline = stationHealthService.offlineVisible;
+    // İnternet var ama hiçbir radyoya ulaşılamıyor. İnternet yoksa o şerit öncelikli.
+    final unreachable =
+        !offline &&
+        stationHealthService.network == NetworkState.stationsUnreachable;
+    final bannerKind = offline
+        ? _BannerKind.offline
+        : unreachable
+        ? _BannerKind.unreachable
+        : _BannerKind.none;
 
     return StreamBuilder<Map<String, TrackInfo>>(
       stream: metadataService.globalStream,
@@ -416,14 +430,20 @@ class _StationList extends StatelessWidget {
                 // Ses gerçekten gelmeye başladı: ekolayzır.
                 final hasSound = isPlaying && ps == AudioProcessingState.ready;
 
+                // Gizli istasyonlar listeden kalkar; ama şu an çalan istasyon
+                // gizli işaretlense bile (yeni seçildi, 5. hata geldi) kalır.
+                final visibleStations = sortedStations
+                    .where((s) => !_isHidden(s) || s.id == active?.id)
+                    .toList();
+
                 final listPane = Stack(
                   children: [
                     ListView.builder(
                       physics: const BouncingScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                      itemCount: sortedStations.length,
+                      itemCount: visibleStations.length,
                       itemBuilder: (context, index) {
-                        final station = sortedStations[index];
+                        final station = visibleStations[index];
                         final track = metaMap[station.id];
                         final isActive = active?.id == station.id;
 
@@ -453,12 +473,22 @@ class _StationList extends StatelessWidget {
                         );
                       },
                     ),
+                    if (visibleStations.isEmpty)
+                      const Center(
+                        child: Text(
+                          'No stations available right now.',
+                          style: TextStyle(
+                            color: AppColors.textSub,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
                     // Listeyi itmeden üstüne biner, tıklamayı engellemez.
                     Positioned(
                       top: 6,
                       left: 16,
                       right: 16,
-                      child: _OfflineBanner(visible: offline),
+                      child: _OfflineBanner(kind: bannerKind),
                     ),
                   ],
                 );
@@ -550,14 +580,41 @@ class _StationList extends StatelessWidget {
 // İNTERNET YOK ŞERİDİ
 // ============================================================
 
-/// Animasyonsuz, sadece yumuşak fade. Tıklamayı geçirir.
-class _OfflineBanner extends StatelessWidget {
-  final bool visible;
+enum _BannerKind { none, offline, unreachable }
 
-  const _OfflineBanner({required this.visible});
+/// Animasyonsuz, sadece yumuşak fade. Tıklamayı geçirir.
+/// Kaybolurken son mesajını korur, böylece fade sırasında yazı değişmez.
+class _OfflineBanner extends StatefulWidget {
+  final _BannerKind kind;
+
+  const _OfflineBanner({required this.kind});
+
+  @override
+  State<_OfflineBanner> createState() => _OfflineBannerState();
+}
+
+class _OfflineBannerState extends State<_OfflineBanner> {
+  late _BannerKind _shown;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = widget.kind == _BannerKind.none
+        ? _BannerKind.offline
+        : widget.kind;
+  }
+
+  @override
+  void didUpdateWidget(_OfflineBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.kind != _BannerKind.none) _shown = widget.kind;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final visible = widget.kind != _BannerKind.none;
+    final unreachable = _shown == _BannerKind.unreachable;
+
     return IgnorePointer(
       child: AnimatedOpacity(
         opacity: visible ? 1.0 : 0.0,
@@ -569,17 +626,25 @@ class _OfflineBanner extends StatelessWidget {
             color: AppColors.surfaceHigh.withValues(alpha: 0.95),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.wifi_off_rounded, size: 16, color: Color(0xFFFFB74D)),
-              SizedBox(width: 8),
-              Text(
-                'No internet connection',
-                style: TextStyle(
-                  color: Color(0xFFFFB74D),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+              Icon(
+                unreachable ? Icons.cloud_off_rounded : Icons.wifi_off_rounded,
+                size: 16,
+                color: const Color(0xFFFFB74D),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  unreachable
+                      ? 'Could not reach any station. Retrying...'
+                      : 'No internet connection',
+                  style: const TextStyle(
+                    color: Color(0xFFFFB74D),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
