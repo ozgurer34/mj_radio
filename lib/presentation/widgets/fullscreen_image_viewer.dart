@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 /// Görsele tıklayınca artık tarayıcıya/archive.org'a çıkmak yerine,
@@ -53,8 +53,8 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
                   child: CachedNetworkImage(
                     imageUrl: widget.imageUrls[index],
                     fit: BoxFit.contain,
-                    placeholder: (_, __) => const CircularProgressIndicator(),
-                    errorWidget: (_, __, ___) => const Icon(
+                    placeholder: (_, _) => const CircularProgressIndicator(),
+                    errorWidget: (_, _, _) => const Icon(
                       Icons.broken_image_rounded,
                       color: Colors.white38,
                       size: 48,
@@ -72,7 +72,7 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
               child: Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.5),
+                  color: Colors.black.withValues(alpha: 0.5),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.close_rounded, color: Colors.white),

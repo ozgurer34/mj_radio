@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:palette_generator/palette_generator.dart';
 
 import '../../data/models/station_model.dart';
@@ -820,7 +820,7 @@ class _MiniPlayer extends StatelessWidget {
                         duration: const Duration(milliseconds: 300),
                         layoutBuilder: (current, previous) => Stack(
                           alignment: Alignment.centerLeft,
-                          children: [...previous, if (current != null) current],
+                          children: [...previous, ?current],
                         ),
                         child: Text(
                           title,

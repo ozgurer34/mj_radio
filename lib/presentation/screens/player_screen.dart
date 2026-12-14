@@ -1,14 +1,7 @@
-import 'dart:io';
 import 'dart:ui';
-import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:share_plus/share_plus.dart';
-import 'dart:ui' as ui;
-import 'dart:typed_data';
-import 'package:flutter/rendering.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:palette_generator/palette_generator.dart';
 
@@ -188,8 +181,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       setState(() {
         if (vibrant != null) {
           _accent = vibrant;
-        } else if (dominant != null)
+        } else if (dominant != null) {
           _accent = dominant;
+        }
 
         if (darkMuted != null) {
           _bgStart = darkMuted;
@@ -211,6 +205,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final uri = Uri.parse(station.streamUrl);
       websiteUrl = "${uri.scheme}://${uri.host}"; // Örn: https://stream.zeno.fm
     } catch (_) {}
+    // İstasyonun kendi sitesi tanımlıysa o kullanılır.
+    final ownSite = station.websiteUrl;
+    if (ownSite != null && ownSite.isNotEmpty) websiteUrl = ownSite;
 
     showDialog(
       context: context,
@@ -238,15 +235,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 colors: [
                   const Color(
                     0xFF3B4252,
-                  ).withOpacity(0.9), // Kart rengin (_cardBg)
-                  const Color(0xFF000000).withOpacity(0.95),
+                  ).withValues(alpha: 0.9), // Kart rengin (_cardBg)
+                  const Color(0xFF000000).withValues(alpha: 0.95),
                 ],
               ),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Colors.white.withOpacity(0.1)),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.5),
+                  color: Colors.black.withValues(alpha: 0.5),
                   blurRadius: 20,
                   spreadRadius: 5,
                 ),
@@ -282,7 +279,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 ))
                         : Icon(
                             Icons.radio,
-                            color: Colors.white.withOpacity(0.5),
+                            color: Colors.white.withValues(alpha: 0.5),
                             size: 40,
                           ),
                   ),
@@ -309,14 +306,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     children: [
                       Icon(
                         Icons.location_on,
-                        color: const Color(0xFFBF616A).withOpacity(0.8),
+                        color: const Color(0xFFBF616A).withValues(alpha: 0.8),
                         size: 14,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         station.location!,
                         style: TextStyle(
-                          color: const Color(0xFFD8DEE9).withOpacity(0.8),
+                          color: const Color(0xFFD8DEE9).withValues(alpha: 0.8),
                           fontSize: 13,
                         ),
                       ),
@@ -324,7 +321,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   ),
 
                 const SizedBox(height: 20),
-                Divider(color: Colors.white.withOpacity(0.1)),
+                Divider(color: Colors.white.withValues(alpha: 0.1)),
                 const SizedBox(height: 20),
 
                 // AÇIKLAMA (Long Desc)
@@ -333,7 +330,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     station.longDesc!,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: const Color(0xFFD8DEE9).withOpacity(0.9),
+                      color: const Color(0xFFD8DEE9).withValues(alpha: 0.9),
                       fontSize: 14,
                       height: 1.5,
                     ),
@@ -376,7 +373,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   onPressed: () => Navigator.pop(context),
                   child: Text(
                     "Close",
-                    style: TextStyle(color: Colors.white.withOpacity(0.5)),
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
                   ),
                 ),
               ],
@@ -485,10 +482,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                       vertical: 5,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: _accent.withOpacity(0.2),
+                                      color: _accent.withValues(alpha: 0.2),
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
-                                        color: _accent.withOpacity(0.4),
+                                        color: _accent.withValues(alpha: 0.4),
                                       ),
                                     ),
                                     child: Row(
@@ -584,7 +581,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 padding: const EdgeInsets.all(10),
                                 margin: const EdgeInsets.only(left: 8),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.08),
+                                  color: Colors.white.withValues(alpha: 0.08),
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(
@@ -630,7 +627,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(
-            color: Colors.white.withOpacity(0.1),
+            color: Colors.white.withValues(alpha: 0.1),
           ), // Paylaş butonuyla uyumlu olsun
         ),
         child: ClipOval(
@@ -737,7 +734,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 borderRadius: BorderRadius.circular(28),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: _accent.withOpacity(0.35),
+                                    color: _accent.withValues(alpha: 0.35),
                                     blurRadius: 45,
                                     offset: const Offset(0, 20),
                                   ),
@@ -839,7 +836,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               child: Icon(
                                 Icons.mic_none_rounded,
                                 size: 22,
-                                color: _textSub.withOpacity(0.8),
+                                color: _textSub.withValues(alpha: 0.8),
                               ),
                             ),
                           ),
@@ -861,7 +858,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               child: Icon(
                                 Icons.info_outline_rounded,
                                 size: 22,
-                                color: _textSub.withOpacity(0.8),
+                                color: _textSub.withValues(alpha: 0.8),
                               ),
                             ),
                           ),
@@ -883,7 +880,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               child: Icon(
                                 Icons.person_outline_rounded,
                                 size: 22,
-                                color: _textSub.withOpacity(0.8),
+                                color: _textSub.withValues(alpha: 0.8),
                               ),
                             ),
                           ),
@@ -905,7 +902,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               child: Icon(
                                 Icons.album_rounded,
                                 size: 22,
-                                color: _textSub.withOpacity(0.8),
+                                color: _textSub.withValues(alpha: 0.8),
                               ),
                             ),
                           ),
@@ -957,8 +954,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                     height: 32,
                                     decoration: BoxDecoration(
                                       color: isActive
-                                          ? _accent.withOpacity(0.18)
-                                          : _buttonBg.withOpacity(0.5),
+                                          ? _accent.withValues(alpha: 0.18)
+                                          : _buttonBg.withValues(alpha: 0.5),
                                       shape: BoxShape.circle,
                                     ),
                                     child: Icon(
@@ -968,7 +965,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                       size: 16,
                                       color: isActive
                                           ? _accent
-                                          : _textSub.withOpacity(0.7),
+                                          : _textSub.withValues(alpha: 0.7),
                                     ),
                                   ),
                                 );
@@ -987,20 +984,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       children: [
                         Icon(
                           Icons.chevron_left,
-                          color: _textSub.withOpacity(0.2),
+                          color: _textSub.withValues(alpha: 0.2),
                           size: 16,
                         ),
                         Text(
                           "swipe",
                           style: TextStyle(
-                            color: _textSub.withOpacity(0.2),
+                            color: _textSub.withValues(alpha: 0.2),
                             fontSize: 10,
                             letterSpacing: 1.5,
                           ),
                         ),
                         Icon(
                           Icons.chevron_right,
-                          color: _textSub.withOpacity(0.2),
+                          color: _textSub.withValues(alpha: 0.2),
                           size: 16,
                         ),
                       ],
@@ -1018,7 +1015,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         const SizedBox(height: 26),
                         titleBlock,
                         const Spacer(),
-                        if (details != null) details,
+                        ?details,
                         const Spacer(),
                         equalizerRow,
                         const SizedBox(height: 8),
@@ -1094,9 +1091,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
-        color: orange.withOpacity(0.14),
+        color: orange.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: orange.withOpacity(0.45)),
+        border: Border.all(color: orange.withValues(alpha: 0.45)),
       ),
       child: const Row(
         mainAxisSize: MainAxisSize.min,
@@ -1132,7 +1129,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             width: isActive ? 20 : 6,
             height: 5,
             decoration: BoxDecoration(
-              color: isActive ? _accent : _textSub.withOpacity(0.25),
+              color: isActive ? _accent : _textSub.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(3),
             ),
           );

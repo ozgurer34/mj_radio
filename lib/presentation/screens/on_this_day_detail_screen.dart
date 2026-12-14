@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../data/models/on_this_day_model.dart';
 import '../../data/services/on_this_day_service.dart';
@@ -266,7 +266,7 @@ class _LinkButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: _OnThisDayDetailScreenState._card.withOpacity(0.6),
+          color: _OnThisDayDetailScreenState._card.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(

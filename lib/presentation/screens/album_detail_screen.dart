@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:palette_generator/palette_generator.dart'; // DİNAMİK RENK İÇİN
 import '../../service_locator.dart';
 import 'song_detail_screen.dart';
@@ -114,7 +114,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                       Image.asset(
                         _coverUrl!,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(color: _cardBg),
+                        errorBuilder: (_, _, _) => Container(color: _cardBg),
                       )
                     else
                       Container(
@@ -122,7 +122,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                         child: Icon(
                           Icons.album,
                           size: 100,
-                          color: _textSub.withOpacity(0.3),
+                          color: _textSub.withValues(alpha: 0.3),
                         ),
                       ),
                     Container(
@@ -130,7 +130,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, _bgEnd.withOpacity(0.9)],
+                          colors: [Colors.transparent, _bgEnd.withValues(alpha: 0.9)],
                         ),
                       ),
                     ),
@@ -156,10 +156,10 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: _accent.withOpacity(0.2),
+                              color: _accent.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: _accent.withOpacity(0.5),
+                                color: _accent.withValues(alpha: 0.5),
                               ),
                             ),
                             child: Text(
@@ -177,7 +177,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                           Text(
                             "Release: $date",
                             style: TextStyle(
-                              color: _textSub.withOpacity(0.8),
+                              color: _textSub.withValues(alpha: 0.8),
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
                             ),
@@ -188,7 +188,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                     Text(
                       "TRACKLIST",
                       style: TextStyle(
-                        color: _textSub.withOpacity(0.5),
+                        color: _textSub.withValues(alpha: 0.5),
                         letterSpacing: 1.5,
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
@@ -221,7 +221,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                   leading: Text(
                     "${index + 1}",
                     style: TextStyle(
-                      color: _textSub.withOpacity(0.5),
+                      color: _textSub.withValues(alpha: 0.5),
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),

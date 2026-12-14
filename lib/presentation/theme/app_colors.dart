@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Uygulamanın tek renk kaynağı. Yeni ekranlar Color(0x...) yazmak yerine
 /// buradan okur.

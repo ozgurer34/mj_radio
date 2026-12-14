@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../data/services/sleep_timer_service.dart';
 
 void showSleepTimerModal(
@@ -21,7 +21,7 @@ void showSleepTimerModal(
     useSafeArea: true,
     // Geniş (yatay) ekranda modal ekrana yayılmasın, ortada toplu dursun.
     constraints: const BoxConstraints(maxWidth: 640),
-    barrierColor: Colors.black.withOpacity(0.3),
+    barrierColor: Colors.black.withValues(alpha: 0.3),
     builder: (ctx) {
       return StatefulBuilder(
         builder: (ctx, setModalState) {
@@ -37,7 +37,7 @@ void showSleepTimerModal(
               width: 32,
               height: 3.5,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.18),
+                color: Colors.white.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -83,7 +83,7 @@ void showSleepTimerModal(
                   child: Text(
                     ":",
                     style: TextStyle(
-                      color: textMain.withOpacity(0.5),
+                      color: textMain.withValues(alpha: 0.5),
                       fontSize: 28,
                       fontWeight: FontWeight.w300,
                     ),
@@ -117,9 +117,9 @@ void showSleepTimerModal(
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: buttonBg.withOpacity(0.6),
+                    color: buttonBg.withValues(alpha: 0.6),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white.withOpacity(0.08)),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
                   ),
                   child: Text(
                     min < 60 ? "${min}m" : "1h",
@@ -142,10 +142,10 @@ void showSleepTimerModal(
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.08),
+                        color: Colors.white.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: Colors.white.withOpacity(0.1),
+                          color: Colors.white.withValues(alpha: 0.1),
                         ),
                       ),
                       child: Center(
@@ -176,11 +176,11 @@ void showSleepTimerModal(
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
-                      color: accent.withOpacity(0.85),
+                      color: accent.withValues(alpha: 0.85),
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: accent.withOpacity(0.35),
+                          color: accent.withValues(alpha: 0.35),
                           blurRadius: 16,
                           offset: const Offset(0, 6),
                         ),
@@ -272,14 +272,14 @@ void showSleepTimerModal(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      bgStart.withOpacity(0.78),
-                      bgEnd.withOpacity(0.95),
+                      bgStart.withValues(alpha: 0.78),
+                      bgEnd.withValues(alpha: 0.95),
                     ],
                   ),
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(32),
                   ),
-                  border: Border.all(color: Colors.white.withOpacity(0.09)),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
                 ),
                 // Çok kısa ekranlarda taşma yerine kaydırılabilsin.
                 child: SingleChildScrollView(child: content),
@@ -306,7 +306,7 @@ Widget _buildTimePicker(
       Text(
         label,
         style: TextStyle(
-          color: textSub.withOpacity(0.5),
+          color: textSub.withValues(alpha: 0.5),
           fontSize: 11,
           letterSpacing: 1,
         ),
@@ -330,7 +330,7 @@ Widget _buildTimePicker(
                 child: Text(
                   index.toString().padLeft(2, '0'),
                   style: TextStyle(
-                    color: isSelected ? textMain : textSub.withOpacity(0.3),
+                    color: isSelected ? textMain : textSub.withValues(alpha: 0.3),
                     fontSize: isSelected ? 32 : 22,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w300,
                   ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Çeviri aç/kapat butonu. Kenarlıksız, ikon + kısa metin.
 class TranslateToggleButton extends StatelessWidget {

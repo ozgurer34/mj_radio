@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
@@ -208,7 +209,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       _player.play();
       return true;
     } catch (e) {
-      print("Radyo çalma hatası (${station.id}): $e");
+      debugPrint("Radyo çalma hatası (${station.id}): $e");
       _lastError = e;
       await _player.stop();
       return false;
@@ -289,7 +290,6 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   Future<bool> _attemptReconnect(StationModel station, int token) async {
     _connecting = true;
     try {
-
       await _player
           .setUrl(station.streamUrl)
           .timeout(const Duration(seconds: 15));
@@ -378,7 +378,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       _assetUriCache[path] = uri;
       return uri;
     } catch (e) {
-      print("Asset URI çözümleme hatası ($path): $e");
+      debugPrint("Asset URI çözümleme hatası ($path): $e");
       return null;
     }
   }
@@ -426,7 +426,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   void _handlePlaybackError(Object e) {
     final message = _describeError(e);
-    print("Radyo çalma hatası: $e");
+    debugPrint("Radyo çalma hatası: $e");
     _player.stop();
     playbackState.add(
       playbackState.value.copyWith(

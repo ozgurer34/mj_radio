@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SmartEqualizer extends StatefulWidget {
   final bool isPlaying;
@@ -112,7 +112,7 @@ class _SmartEqualizerState extends State<SmartEqualizer> {
             borderRadius: BorderRadius.circular(2),
             boxShadow: [
               BoxShadow(
-                color: widget.color.withOpacity(0.5),
+                color: widget.color.withValues(alpha: 0.5),
                 blurRadius: 4,
                 offset: const Offset(0, 1),
               ),

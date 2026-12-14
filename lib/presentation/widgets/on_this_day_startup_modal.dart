@@ -1,6 +1,6 @@
 import 'dart:ui' show PlatformDispatcher;
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/on_this_day_model.dart';
 import '../../data/services/on_this_day_service.dart';
@@ -305,7 +305,7 @@ class _EntryRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${entry.year}',
+                    entry.year,
                     style: const TextStyle(
                       color: AppColors.accentSoft,
                       fontSize: 13,
@@ -322,12 +322,12 @@ class _EntryRow extends StatelessWidget {
                         width: 44,
                         height: 44,
                         fit: BoxFit.cover,
-                        placeholder: (_, __) => Container(
+                        placeholder: (_, _) => Container(
                           width: 44,
                           height: 44,
                           color: AppColors.surfaceHigh,
                         ),
-                        errorWidget: (_, __, ___) => Container(
+                        errorWidget: (_, _, _) => Container(
                           width: 44,
                           height: 44,
                           color: AppColors.surfaceHigh,

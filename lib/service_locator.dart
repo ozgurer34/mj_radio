@@ -1,5 +1,5 @@
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/material.dart'
+import 'package:material_ui/material_ui.dart'
     show GlobalKey, ScaffoldMessengerState, SnackBar, SnackBarBehavior, Text;
 import 'data/services/audio_handler.dart';
 import 'logic/metadata/metadata_service.dart'; // Metadata servisini import et
