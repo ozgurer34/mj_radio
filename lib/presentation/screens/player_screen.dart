@@ -1,14 +1,7 @@
-import 'dart:io';
 import 'dart:ui';
-import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:share_plus/share_plus.dart';
-import 'dart:ui' as ui;
-import 'dart:typed_data';
-import 'package:flutter/rendering.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:palette_generator/palette_generator.dart';
 
@@ -16,6 +9,7 @@ import '../../data/models/station_model.dart';
 import '../../data/models/track_info.dart';
 import '../../service_locator.dart';
 import '../../data/services/sleep_timer_service.dart';
+import '../../logic/health/station_health_service.dart';
 
 // YENİ GÖRSEL EFEKTLERİMİZ
 import '../widgets/dynamic_particles.dart';
@@ -50,6 +44,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late PageController _pageController;
   late int _currentIndex;
 
+  /// Kaydırma listesi: bozuk (down/hidden) istasyonlar çıkarılmış hali.
+  /// Ekrandaki istasyon bozulsa bile listede kalır.
+  late List<StationModel> _stations;
+
+  /// Liste değişip PageView yeniden kurulurken anahtar olarak kullanılır.
+  int _pageEpoch = 0;
+
   // Dinamik Renkler
   Color _bgStart = const Color(0xFF4C566A);
   Color _bgEnd = const Color(0xFF000000);
@@ -65,27 +66,75 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.stations.indexOf(widget.initialStation);
+    _stations = _buildPlayable(widget.initialStation.id);
+    _currentIndex = _stations.indexWhere((s) => s.id == widget.initialStation.id);
     if (_currentIndex == -1) _currentIndex = 0;
+    _pageController = _newController(_currentIndex);
 
-    final int stationCount = widget.stations.length;
-    final int alignedOffset =
-        _kInfiniteOffset - (_kInfiniteOffset % stationCount);
-    _pageController = PageController(
-      initialPage: alignedOffset + _currentIndex,
-    );
+    stationHealthService.addListener(_onHealthChanged);
 
-    _checkAndPlay(widget.stations[_currentIndex]);
+    _checkAndPlay(_stations[_currentIndex]);
 
-    if (widget.stations[_currentIndex].imageUrl != null) {
-      _extractColors(widget.stations[_currentIndex].imageUrl!);
+    if (_stations[_currentIndex].imageUrl != null) {
+      _extractColors(_stations[_currentIndex].imageUrl!);
     }
   }
 
   @override
   void dispose() {
+    stationHealthService.removeListener(_onHealthChanged);
     _pageController.dispose();
     super.dispose();
+  }
+
+  // ── SAĞLIK DURUMUNA GÖRE KAYDIRMA LİSTESİ ──
+
+  bool _isDown(StationModel s) {
+    final st = stationHealthService.healthOf(s.id).status;
+    return st == StationStatus.down || st == StationStatus.hidden;
+  }
+
+  /// Bozuk olmayanlar + [keepId] (ekrandaki istasyon). Orijinal sıra korunur.
+  List<StationModel> _buildPlayable(String keepId) {
+    final list = widget.stations
+        .where((s) => s.id == keepId || !_isDown(s))
+        .toList();
+    return list.isEmpty ? List.of(widget.stations) : list;
+  }
+
+  PageController _newController(int index) {
+    final n = _stations.length;
+    final aligned = _kInfiniteOffset - (_kInfiniteOffset % n);
+    return PageController(initialPage: aligned + index);
+  }
+
+  /// Sağlık durumu değişince liste bileşimi değiştiyse PageView'i, ekrandaki
+  /// istasyonu koruyarak yeniden kurar. Kaydırma sürerken bekler.
+  void _onHealthChanged() {
+    if (!mounted) return;
+    if (_pageController.hasClients &&
+        _pageController.position.isScrollingNotifier.value) {
+      Future.delayed(const Duration(milliseconds: 300), _onHealthChanged);
+      return;
+    }
+
+    final keepId = _stations[_currentIndex].id;
+    final next = _buildPlayable(keepId);
+    final same =
+        next.length == _stations.length &&
+        List.generate(next.length, (i) => next[i].id == _stations[i].id)
+            .every((e) => e);
+    if (same) return;
+
+    final old = _pageController;
+    setState(() {
+      _stations = next;
+      _currentIndex = next.indexWhere((s) => s.id == keepId);
+      if (_currentIndex == -1) _currentIndex = 0;
+      _pageController = _newController(_currentIndex);
+      _pageEpoch++;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
   }
 
   void _checkAndPlay(StationModel station) {
@@ -94,14 +143,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  int _realIndex(int pageIndex) => pageIndex % widget.stations.length;
+  int _realIndex(int pageIndex) => pageIndex % _stations.length;
 
   void _onPageChanged(int pageIndex) {
     final real = _realIndex(pageIndex);
     setState(() => _currentIndex = real);
-    _checkAndPlay(widget.stations[real]);
-    if (widget.stations[real].imageUrl != null) {
-      _extractColors(widget.stations[real].imageUrl!);
+    _checkAndPlay(_stations[real]);
+    if (_stations[real].imageUrl != null) {
+      _extractColors(_stations[real].imageUrl!);
     }
   }
 
@@ -132,8 +181,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       setState(() {
         if (vibrant != null) {
           _accent = vibrant;
-        } else if (dominant != null)
+        } else if (dominant != null) {
           _accent = dominant;
+        }
 
         if (darkMuted != null) {
           _bgStart = darkMuted;
@@ -155,6 +205,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final uri = Uri.parse(station.streamUrl);
       websiteUrl = "${uri.scheme}://${uri.host}"; // Örn: https://stream.zeno.fm
     } catch (_) {}
+    // İstasyonun kendi sitesi tanımlıysa o kullanılır.
+    final ownSite = station.websiteUrl;
+    if (ownSite != null && ownSite.isNotEmpty) websiteUrl = ownSite;
 
     showDialog(
       context: context,
@@ -166,8 +219,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
         child: Dialog(
           backgroundColor:
               Colors.transparent, // Kendi tasarımımızı kullanacağız
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Container(
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 16,
+          ),
+          child: ConstrainedBox(
+            // Yatay ekranda kutu aşırı genişlemesin.
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -176,21 +235,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 colors: [
                   const Color(
                     0xFF3B4252,
-                  ).withOpacity(0.9), // Kart rengin (_cardBg)
-                  const Color(0xFF000000).withOpacity(0.95),
+                  ).withValues(alpha: 0.9), // Kart rengin (_cardBg)
+                  const Color(0xFF000000).withValues(alpha: 0.95),
                 ],
               ),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Colors.white.withOpacity(0.1)),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.5),
+                  color: Colors.black.withValues(alpha: 0.5),
                   blurRadius: 20,
                   spreadRadius: 5,
                 ),
               ],
             ),
-            child: Column(
+            // Kısa (yatay) ekranda taşma yerine kaydırılabilsin.
+            child: SingleChildScrollView(
+              child: Column(
               mainAxisSize: MainAxisSize.min, // Sadece içeriği kadar yer kapla
               children: [
                 // İSTASYON LOGOSU
@@ -218,7 +279,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 ))
                         : Icon(
                             Icons.radio,
-                            color: Colors.white.withOpacity(0.5),
+                            color: Colors.white.withValues(alpha: 0.5),
                             size: 40,
                           ),
                   ),
@@ -245,14 +306,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     children: [
                       Icon(
                         Icons.location_on,
-                        color: const Color(0xFFBF616A).withOpacity(0.8),
+                        color: const Color(0xFFBF616A).withValues(alpha: 0.8),
                         size: 14,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         station.location!,
                         style: TextStyle(
-                          color: const Color(0xFFD8DEE9).withOpacity(0.8),
+                          color: const Color(0xFFD8DEE9).withValues(alpha: 0.8),
                           fontSize: 13,
                         ),
                       ),
@@ -260,7 +321,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   ),
 
                 const SizedBox(height: 20),
-                Divider(color: Colors.white.withOpacity(0.1)),
+                Divider(color: Colors.white.withValues(alpha: 0.1)),
                 const SizedBox(height: 20),
 
                 // AÇIKLAMA (Long Desc)
@@ -269,7 +330,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     station.longDesc!,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: const Color(0xFFD8DEE9).withOpacity(0.9),
+                      color: const Color(0xFFD8DEE9).withValues(alpha: 0.9),
                       fontSize: 14,
                       height: 1.5,
                     ),
@@ -312,11 +373,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   onPressed: () => Navigator.pop(context),
                   child: Text(
                     "Close",
-                    style: TextStyle(color: Colors.white.withOpacity(0.5)),
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
                   ),
                 ),
               ],
             ),
+            ),
+          ),
           ),
         ),
       ),
@@ -360,12 +423,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
                   // 2. KAYDIRILABİLİR SAYFALAR
                   PageView.builder(
+                    key: ValueKey(_pageEpoch),
                     controller: _pageController,
                     onPageChanged: _onPageChanged,
                     itemBuilder: (context, pageIndex) {
                       final real = _realIndex(pageIndex);
                       return _buildPlayerPage(
-                        widget.stations[real],
+                        _stations[real],
                         real,
                         topPadding,
                       );
@@ -418,10 +482,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                       vertical: 5,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: _accent.withOpacity(0.2),
+                                      color: _accent.withValues(alpha: 0.2),
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
-                                        color: _accent.withOpacity(0.4),
+                                        color: _accent.withValues(alpha: 0.4),
                                       ),
                                     ),
                                     child: Row(
@@ -517,7 +581,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 padding: const EdgeInsets.all(10),
                                 margin: const EdgeInsets.only(left: 8),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.08),
+                                  color: Colors.white.withValues(alpha: 0.08),
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(
@@ -547,7 +611,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Widget _buildStationAvatar() {
-    final station = widget.stations[_currentIndex];
+    final station = _stations[_currentIndex];
     final url = station.imageUrl;
     final isLocal = url != null && !url.startsWith('http');
 
@@ -563,7 +627,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(
-            color: Colors.white.withOpacity(0.1),
+            color: Colors.white.withValues(alpha: 0.1),
           ), // Paylaş butonuyla uyumlu olsun
         ),
         child: ClipOval(
@@ -650,15 +714,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
             return GestureDetector(
               behavior: HitTestBehavior.translucent,
               onTap: () => _togglePlayPause(station, playing),
-              child: Column(
-                children: [
-                  SizedBox(height: topPadding + 64),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final landscape = constraints.maxWidth > constraints.maxHeight;
 
-                  // --- KAPAK RESMİ ---
-                  // --- KAPAK RESMİ (Hero Varış Noktası) ---
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Hero(
+                  // --- PARÇALAR (dikey ve yatay düzen ortak kullanır) ---
+                  final Widget cover = Hero(
                       tag:
                           'cover_${station.id}', // Buradaki etiket ile Home'daki birebir aynı olmalı
                       child: Material(
@@ -673,7 +734,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 borderRadius: BorderRadius.circular(28),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: _accent.withOpacity(0.35),
+                                    color: _accent.withValues(alpha: 0.35),
                                     blurRadius: 45,
                                     offset: const Offset(0, 20),
                                   ),
@@ -690,13 +751,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
 
-                  const SizedBox(height: 26),
-
-                  // --- ŞARKI VE SANATÇI İSMİ ---
-                  Padding(
+                  final Widget titleBlock = Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 28),
                     child: Column(
                       children: [
@@ -742,15 +799,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             ),
                           ),
                         ),
+                        ListenableBuilder(
+                          listenable: stationHealthService,
+                          builder: (context, _) => _isDown(station)
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 10),
+                                  child: _buildUnavailablePill(),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
                       ],
                     ),
-                  ),
+                  );
 
-                  const Spacer(),
-
-                  // --- DETAY MODALLARI ---
-                  if (track.isLocalMatch)
-                    Padding(
+                  final Widget? details = track.isLocalMatch
+                      ? Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 32),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -773,7 +836,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               child: Icon(
                                 Icons.mic_none_rounded,
                                 size: 22,
-                                color: _textSub.withOpacity(0.8),
+                                color: _textSub.withValues(alpha: 0.8),
                               ),
                             ),
                           ),
@@ -795,7 +858,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               child: Icon(
                                 Icons.info_outline_rounded,
                                 size: 22,
-                                color: _textSub.withOpacity(0.8),
+                                color: _textSub.withValues(alpha: 0.8),
                               ),
                             ),
                           ),
@@ -817,7 +880,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               child: Icon(
                                 Icons.person_outline_rounded,
                                 size: 22,
-                                color: _textSub.withOpacity(0.8),
+                                color: _textSub.withValues(alpha: 0.8),
                               ),
                             ),
                           ),
@@ -839,18 +902,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               child: Icon(
                                 Icons.album_rounded,
                                 size: 22,
-                                color: _textSub.withOpacity(0.8),
+                                color: _textSub.withValues(alpha: 0.8),
                               ),
                             ),
                           ),
                         ],
                       ),
-                    ),
+                    )
+                      : null;
 
-                  const Spacer(),
-
-                  // --- YENİ AKILLI EQUALİZER VE TİMER BUTONU ---
-                  SizedBox(
+                  final Widget equalizerRow = SizedBox(
                     height: 40,
                     width: double.infinity,
                     child: Stack(
@@ -893,8 +954,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                     height: 32,
                                     decoration: BoxDecoration(
                                       color: isActive
-                                          ? _accent.withOpacity(0.18)
-                                          : _buttonBg.withOpacity(0.5),
+                                          ? _accent.withValues(alpha: 0.18)
+                                          : _buttonBg.withValues(alpha: 0.5),
                                       shape: BoxShape.circle,
                                     ),
                                     child: Icon(
@@ -904,7 +965,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                       size: 16,
                                       color: isActive
                                           ? _accent
-                                          : _textSub.withOpacity(0.7),
+                                          : _textSub.withValues(alpha: 0.7),
                                     ),
                                   ),
                                 );
@@ -914,40 +975,109 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 8),
+                  );
 
-                  // --- SWIPE İPUCU ---
-                  Padding(
+                  final Widget swipeHint = Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
                           Icons.chevron_left,
-                          color: _textSub.withOpacity(0.2),
+                          color: _textSub.withValues(alpha: 0.2),
                           size: 16,
                         ),
                         Text(
                           "swipe",
                           style: TextStyle(
-                            color: _textSub.withOpacity(0.2),
+                            color: _textSub.withValues(alpha: 0.2),
                             fontSize: 10,
                             letterSpacing: 1.5,
                           ),
                         ),
                         Icon(
                           Icons.chevron_right,
-                          color: _textSub.withOpacity(0.2),
+                          color: _textSub.withValues(alpha: 0.2),
                           size: 16,
                         ),
                       ],
                     ),
-                  ),
+                  );
 
-                  _buildPageIndicator(),
-                  const SizedBox(height: 28),
-                ],
+                  if (!landscape) {
+                    return Column(
+                      children: [
+                        SizedBox(height: topPadding + 64),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: cover,
+                        ),
+                        const SizedBox(height: 26),
+                        titleBlock,
+                        const Spacer(),
+                        ?details,
+                        const Spacer(),
+                        equalizerRow,
+                        const SizedBox(height: 8),
+                        swipeHint,
+                        _buildPageIndicator(),
+                        const SizedBox(height: 28),
+                      ],
+                    );
+                  }
+
+                  // --- YATAY DÜZEN: solda kapak, sağda bilgiler ---
+                  final inset = MediaQuery.of(context).padding;
+                  const topBarHeight = 56.0;
+                  const bottomGap = 16.0;
+                  final topGap = (inset.top > 0 ? inset.top : 0.0) + topBarHeight;
+                  final availH = constraints.maxHeight - topGap - bottomGap;
+                  final maxSide = constraints.maxWidth * 0.42;
+                  var side = availH < maxSide ? availH : maxSide;
+                  if (side < 120) side = 120;
+                  if (side > 420) side = 420;
+                  final leftGap = inset.left + 24;
+                  final rightGap = inset.right + 16;
+                  final rightWidth =
+                      constraints.maxWidth - leftGap - side - 20 - rightGap;
+
+                  return Padding(
+                    padding: EdgeInsets.only(top: topGap, bottom: bottomGap),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        SizedBox(width: leftGap),
+                        SizedBox(width: side, height: side, child: cover),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: SizedBox(
+                                width: rightWidth > 0 ? rightWidth : 200,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    titleBlock,
+                                    const SizedBox(height: 14),
+                                    if (details != null) ...[
+                                      details,
+                                      const SizedBox(height: 10),
+                                    ],
+                                    equalizerRow,
+                                    const SizedBox(height: 6),
+                                    _buildPageIndicator(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: rightGap),
+                      ],
+                    ),
+                  );
+                },
               ),
             );
           },
@@ -956,8 +1086,35 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
+  Widget _buildUnavailablePill() {
+    const orange = Color(0xFFFFB74D);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: orange.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: orange.withValues(alpha: 0.45)),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.cloud_off_rounded, size: 13, color: orange),
+          SizedBox(width: 6),
+          Text(
+            'Currently unavailable',
+            style: TextStyle(
+              color: orange,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPageIndicator() {
-    final total = widget.stations.length;
+    final total = _stations.length;
     if (total <= 1) return const SizedBox.shrink();
 
     return Padding(
@@ -972,7 +1129,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             width: isActive ? 20 : 6,
             height: 5,
             decoration: BoxDecoration(
-              color: isActive ? _accent : _textSub.withOpacity(0.25),
+              color: isActive ? _accent : _textSub.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(3),
             ),
           );

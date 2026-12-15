@@ -1,5 +1,5 @@
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Gelişmiş animasyonlu ekolayzer widget'ı.
 /// [isPlaying] true olduğunda barlar rastgele yüksekliklerle dans eder,
@@ -175,7 +175,7 @@ class _EqualizerBarsState extends State<EqualizerBars>
                 width: widget.barWidth,
                 height: barHeight.clamp(2.0, widget.height),
                 decoration: BoxDecoration(
-                  color: widget.color.withOpacity(opacity.clamp(0.0, 1.0)),
+                  color: widget.color.withValues(alpha: opacity.clamp(0.0, 1.0)),
                   borderRadius: BorderRadius.circular(widget.barWidth / 2),
                 ),
               );

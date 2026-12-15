@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../service_locator.dart';
 import 'song_detail_screen.dart';
@@ -134,7 +134,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: _bgStart.withOpacity(0.9),
+        backgroundColor: _bgStart.withValues(alpha: 0.9),
         elevation: 0,
         iconTheme: IconThemeData(color: _textMain),
         title: Text(
@@ -161,7 +161,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                   style: TextStyle(color: _textMain),
                   decoration: InputDecoration(
                     hintText: "Search...",
-                    hintStyle: TextStyle(color: _textSub.withOpacity(0.5)),
+                    hintStyle: TextStyle(color: _textSub.withValues(alpha: 0.5)),
                     prefixIcon: Icon(Icons.search, color: _accent),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
@@ -173,7 +173,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                           )
                         : null,
                     filled: true,
-                    fillColor: Colors.black.withOpacity(0.2),
+                    fillColor: Colors.black.withValues(alpha: 0.2),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(30),
                       borderSide: BorderSide.none,
@@ -218,10 +218,11 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   Widget _buildSongsList() {
-    if (_filteredSongs.isEmpty)
+    if (_filteredSongs.isEmpty) {
       return Center(
         child: Text("No songs found.", style: TextStyle(color: _textSub)),
       );
+    }
     return ListView.builder(
       padding: const EdgeInsets.only(top: 8, bottom: 40),
       itemCount: _filteredSongs.length,
@@ -263,7 +264,7 @@ class _LibraryScreenState extends State<LibraryScreen>
             song['album'] ?? 'Unknown Album',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: _textSub.withOpacity(0.7), fontSize: 12),
+            style: TextStyle(color: _textSub.withValues(alpha: 0.7), fontSize: 12),
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -350,10 +351,10 @@ class _LibraryScreenState extends State<LibraryScreen>
                       ),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: _cardBg.withOpacity(0.5),
+                          color: _cardBg.withValues(alpha: 0.5),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: Colors.white.withOpacity(0.1),
+                            color: Colors.white.withValues(alpha: 0.1),
                           ),
                         ),
                         child: Column(
@@ -386,7 +387,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                                   Text(
                                     album['date'] ?? '',
                                     style: TextStyle(
-                                      color: _textSub.withOpacity(0.6),
+                                      color: _textSub.withValues(alpha: 0.6),
                                       fontSize: 10,
                                     ),
                                   ),
@@ -427,7 +428,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               ),
               selected: isSelected,
               selectedColor: _accent,
-              backgroundColor: Colors.black.withOpacity(0.2),
+              backgroundColor: Colors.black.withValues(alpha: 0.2),
               side: BorderSide.none,
               showCheckmark: false,
               onSelected: (selected) {
@@ -444,23 +445,24 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   Widget _buildImage(String? path, double size) {
-    if (path == null || path.isEmpty)
+    if (path == null || path.isEmpty) {
       return Container(
         width: size,
         height: size,
         color: _cardBg,
-        child: Icon(Icons.album, color: _textSub.withOpacity(0.3)),
+        child: Icon(Icons.album, color: _textSub.withValues(alpha: 0.3)),
       );
+    }
     return Image.asset(
       path,
       width: size,
       height: size,
       fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => Container(
+      errorBuilder: (_, _, _) => Container(
         width: size,
         height: size,
         color: _cardBg,
-        child: Icon(Icons.album, color: _textSub.withOpacity(0.3)),
+        child: Icon(Icons.album, color: _textSub.withValues(alpha: 0.3)),
       ),
     );
   }

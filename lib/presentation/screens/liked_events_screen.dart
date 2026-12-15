@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../data/models/on_this_day_model.dart';
 import '../../data/services/on_this_day_service.dart';
@@ -61,17 +61,17 @@ class _LikedEventsScreenState extends State<LikedEventsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.bookmark_border_rounded,
-                      size: 48, color: _textSub.withOpacity(0.25)),
+                      size: 48, color: _textSub.withValues(alpha: 0.25)),
                   const SizedBox(height: 12),
                   Text(
                     'No liked events yet',
-                    style: TextStyle(color: _textSub.withOpacity(0.4)),
+                    style: TextStyle(color: _textSub.withValues(alpha: 0.4)),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Tap the heart icon on any event to save it here',
                     style: TextStyle(
-                      color: _textSub.withOpacity(0.25),
+                      color: _textSub.withValues(alpha: 0.25),
                       fontSize: 12,
                     ),
                   ),
@@ -105,7 +105,7 @@ class _LikedEventsScreenState extends State<LikedEventsScreen> {
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: _card.withOpacity(0.5),
+                    color: _card.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
@@ -119,15 +119,15 @@ class _LikedEventsScreenState extends State<LikedEventsScreen> {
                             width: 52,
                             height: 52,
                             fit: BoxFit.cover,
-                            placeholder: (_, __) => Container(
+                            placeholder: (_, _) => Container(
                               width: 52,
                               height: 52,
-                              color: Colors.white.withOpacity(0.05),
+                              color: Colors.white.withValues(alpha: 0.05),
                             ),
-                            errorWidget: (_, __, ___) => Container(
+                            errorWidget: (_, _, _) => Container(
                               width: 52,
                               height: 52,
-                              color: Colors.white.withOpacity(0.05),
+                              color: Colors.white.withValues(alpha: 0.05),
                             ),
                           ),
                         ),

@@ -1,22 +1,30 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
-import 'package:mjj_radio/presentation/screens/library_screen.dart';
-import 'package:mjj_radio/presentation/screens/on_this_day_screen.dart';
-import '../widgets/equalizer_bars.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:palette_generator/palette_generator.dart';
-import '../widgets/on_this_day_card.dart';
 
 import '../../data/models/station_model.dart';
 import '../../data/models/track_info.dart';
 import '../../data/services/json_service.dart';
-import '../../service_locator.dart';
-import 'player_screen.dart';
-import '../widgets/history_modal.dart';
-
-import '../../data/services/update_service.dart';
-import '../../presentation/widgets/on_this_day_card.dart';
-import '../widgets/on_this_day_startup_modal.dart';
 import '../../data/services/on_this_day_service.dart';
+import '../../data/services/update_service.dart';
+import '../../logic/health/station_health_service.dart';
+import '../../service_locator.dart';
+import '../theme/app_colors.dart';
+import '../widgets/smart_equalizer.dart';
+import '../widgets/on_this_day_startup_modal.dart';
+import 'library_screen.dart';
+import 'on_this_day_screen.dart';
+import 'player_screen.dart';
+
+// Arka plandaki kapak renginin yoğunluğu. Daha sakin istersen
+// _kTintMaxLightness ve _kTintMaxSaturation değerlerini düşür.
+const double _kTintMaxSaturation = 0.55;
+const double _kTintMinLightness = 0.16;
+const double _kTintMaxLightness = 0.26;
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -28,32 +36,27 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final JsonService _jsonService = JsonService();
   final OnThisDayService _onThisDayService = OnThisDayService();
-  late Future<List<StationModel>> _stationsFuture;
+  late final Future<List<StationModel>> _stationsFuture;
 
-  Color _bgStart = const Color(0xFF4C566A);
-  Color _bgEnd = const Color(0xFF000000);
-
-  final Color _textMain = const Color(0xFFECEFF4);
-  final Color _textSub = const Color(0xFFD8DEE9);
-  final Color _accent = const Color(0xFFBF616A);
-  final Color _card = const Color(0xFF2E3440);
-
-  String? _lastActiveCoverUrl;
-  final Map<String, Color> _vibrantColors = {};
+  /// Çalan radyonun (parça kapağı, yoksa logo) adresi. Arka plan buradan renk alır.
+  final ValueNotifier<String?> _activeCover = ValueNotifier<String?>(null);
 
   @override
   void initState() {
     super.initState();
     _stationsFuture = _initData();
-    // Uygulama açıldıktan 3 saniye sonra güncelleme kontrolü yap.
-    // Kullanıcı önce ana ekranı görür, müzik başlar, sonra (varsa) dialog çıkar.
-    // 7 günde bir kontrol eder, araya girmez.
+    // Kullanıcı önce ana ekranı görür, müzik başlar, sonra (varsa) güncelleme
+    // kontrolü yapılır. UpdateService 7 günde bir kontrol eder.
     Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) {
-        UpdateService.checkForUpdate(context);
-      }
+      if (mounted) UpdateService.checkForUpdate(context);
     });
     Future.delayed(const Duration(milliseconds: 800), _maybeShowOnThisDay);
+  }
+
+  @override
+  void dispose() {
+    _activeCover.dispose();
+    super.dispose();
   }
 
   Future<void> _maybeShowOnThisDay() async {
@@ -61,16 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!showOnLaunch) return;
     final entries = await _onThisDayService.fetchTodaysEntries();
     if (entries.isEmpty || !mounted) return;
-    showOnThisDayStartupModal(
-      context,
-      entries: entries,
-      bgStart: _bgStart,
-      bgEnd: _bgEnd,
-      accent: _accent,
-      textMain: _textMain,
-      textSub: _textSub,
-      cardBg: _card,
-    );
+    showOnThisDayStartupModal(context, entries: entries);
   }
 
   Future<List<StationModel>> _initData() async {
@@ -81,124 +75,55 @@ class _HomeScreenState extends State<HomeScreen> {
     metadataService.setLocalDatabase(songs);
     metadataService.setAlbumDatabase(albums);
     metadataService.startGlobalTracking(stations);
+
+    stationHealthService.start(stations);
+
     return stations;
-  }
-
-  Future<void> _updateBgFromCover(String? coverUrl, {String? stationId}) async {
-    if (coverUrl == null || coverUrl == _lastActiveCoverUrl) return;
-    _lastActiveCoverUrl = coverUrl;
-    try {
-      final ImageProvider provider = coverUrl.startsWith('http')
-          ? NetworkImage(coverUrl)
-          : AssetImage(coverUrl) as ImageProvider;
-      final palette = await PaletteGenerator.fromImageProvider(
-        provider,
-        size: const Size(100, 100),
-      );
-      if (!mounted) return;
-
-      final dominant = palette.dominantColor?.color;
-      final darkMuted = palette.darkMutedColor?.color;
-      final vibrant =
-          palette.vibrantColor?.color ??
-          palette.lightVibrantColor?.color ??
-          palette.dominantColor?.color;
-
-      setState(() {
-        if (darkMuted != null) {
-          _bgStart = darkMuted;
-          _bgEnd = Color.lerp(darkMuted, Colors.black, 0.85)!;
-        } else if (dominant != null) {
-          _bgStart = Color.lerp(dominant, Colors.black, 0.6)!;
-          _bgEnd = Color.lerp(dominant, Colors.black, 0.95)!;
-        }
-        if (stationId != null && vibrant != null) {
-          _vibrantColors[stationId] = vibrant;
-        }
-      });
-    } catch (_) {}
-  }
-
-  void _showHistory() {
-    showHistoryModal(
-      context,
-      bgStart: _bgStart,
-      bgEnd: _bgEnd,
-      accent: _accent,
-      textMain: _textMain,
-      textSub: _textSub,
-      buttonBg: _card,
-    );
   }
 
   Widget _buildHeader() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(24, 10, 12, 6),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'MJJ Radio',
-                style: TextStyle(
-                  color: _textMain,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.5,
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'MJJ Radio',
+                  style: TextStyle(
+                    color: AppColors.textMain,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'made in mjizle.com',
-                style: TextStyle(
-                  color: _textSub.withOpacity(0.6),
-                  fontSize: 8,
-                  letterSpacing: 1,
+                SizedBox(height: 1),
+                Text(
+                  'made in mjizle.com',
+                  style: TextStyle(
+                    color: Color(0x66ECEFF4), // %40, neredeyse görünmez
+                    fontSize: 8,
+                    letterSpacing: 1,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          GestureDetector(
-            onTap: () {
+          IconButton(
+            tooltip: 'On This Day',
+            icon: const Icon(Icons.calendar_today_outlined, size: 22),
+            onPressed: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const OnThisDayScreen()),
               );
             },
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              margin: const EdgeInsets.only(left: 8),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.calendar_today_rounded,
-                color: _textSub,
-                size: 16,
-              ),
-            ),
           ),
-          /*
-          GestureDetector(
-            onTap: _showHistory,
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.08),
-                shape: BoxShape.circle,
-                // border: Border.all(color: Colors.white.withOpacity(0.1)),
-              ),
-              child: Icon(Icons.history_rounded, color: _textSub, size: 16),
-            ),
-          ),
-*/
           IconButton(
-            icon: Icon(Icons.library_music_rounded, color: _textMain),
+            tooltip: 'Library',
+            icon: const Icon(Icons.library_music_outlined, size: 22),
             onPressed: () {
-              // Kütüphane sayfasına git
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const LibraryScreen()),
@@ -213,146 +138,513 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: AnimatedContainer(
-        duration: const Duration(milliseconds: 800),
-        curve: Curves.easeInOut,
+      body: _CoverTintBackground(
+        coverUrl: _activeCover,
+        child: SafeArea(
+          child: FutureBuilder<List<StationModel>>(
+            future: _stationsFuture,
+            builder: (context, snapshot) {
+              if (snapshot.hasError || !snapshot.hasData) {
+                return Column(
+                  children: [
+                    _buildHeader(),
+                    Expanded(
+                      child: Center(
+                        child: snapshot.hasError
+                            ? const Text(
+                                'Could not load stations.',
+                                style: TextStyle(color: AppColors.textSub),
+                              )
+                            : const CircularProgressIndicator(),
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return _StationList(
+                header: _buildHeader(),
+                stations: snapshot.data!,
+                activeCover: _activeCover,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// KAPAK RENGİNDEN ARKA PLAN
+// ============================================================
+
+/// Çalan kapağın rengini ayıklayıp ekranın üst kısmına, laciverte karışan
+/// yumuşak bir ton olarak uygular. Renkler önbelleğe alınır.
+class _CoverTintBackground extends StatefulWidget {
+  final ValueListenable<String?> coverUrl;
+  final Widget child;
+
+  const _CoverTintBackground({required this.coverUrl, required this.child});
+
+  @override
+  State<_CoverTintBackground> createState() => _CoverTintBackgroundState();
+}
+
+class _CoverTintBackgroundState extends State<_CoverTintBackground> {
+  final Map<String, Color> _cache = {};
+  Color _tint = AppColors.background;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.coverUrl.addListener(_onCoverChanged);
+    _onCoverChanged();
+  }
+
+  @override
+  void dispose() {
+    widget.coverUrl.removeListener(_onCoverChanged);
+    super.dispose();
+  }
+
+  Future<void> _onCoverChanged() async {
+    final url = widget.coverUrl.value;
+
+    if (url == null || url.isEmpty) {
+      _setTint(AppColors.background);
+      return;
+    }
+
+    final cached = _cache[url];
+    if (cached != null) {
+      _setTint(cached);
+      return;
+    }
+
+    try {
+      final color = await _extractTint(url);
+      // Bu arada başka bir kapağa geçildiyse eski sonucu uygulama.
+      if (!mounted || widget.coverUrl.value != url) return;
+      _cache[url] = color;
+      _setTint(color);
+    } catch (_) {
+      // Renk çıkarılamazsa mevcut ton korunur.
+    }
+  }
+
+  void _setTint(Color color) {
+    if (!mounted || color == _tint) return;
+    setState(() => _tint = color);
+  }
+
+  static Future<Color> _extractTint(String url) async {
+    final ImageProvider provider = url.startsWith('http')
+        ? CachedNetworkImageProvider(url)
+        : AssetImage(url);
+
+    final palette = await PaletteGenerator.fromImageProvider(
+      provider,
+      size: const Size(100, 100),
+      maximumColorCount: 12,
+    );
+
+    final source =
+        palette.darkMutedColor?.color ??
+        palette.dominantColor?.color ??
+        palette.vibrantColor?.color;
+    if (source == null) return AppColors.background;
+
+    final hsl = HSLColor.fromColor(source);
+    return hsl
+        .withSaturation(
+          hsl.saturation.clamp(0.0, _kTintMaxSaturation).toDouble(),
+        )
+        .withLightness(
+          hsl.lightness
+              .clamp(_kTintMinLightness, _kTintMaxLightness)
+              .toDouble(),
+        )
+        .toColor();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: _tint),
+      duration: const Duration(milliseconds: 800),
+      curve: Curves.easeInOut,
+      builder: (context, color, child) => DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [_bgStart, _bgEnd],
+            colors: [color ?? AppColors.background, AppColors.background],
+            stops: const [0.0, 0.65],
           ),
         ),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              _buildHeader(),
-              Expanded(
-                child: FutureBuilder<List<StationModel>>(
-                  future: _stationsFuture,
-                  builder: (context, snapshot) {
-                    if (!snapshot.hasData) {
-                      return Center(
-                        child: CircularProgressIndicator(color: _accent),
-                      );
-                    }
-                    final stations = snapshot.data!;
+        child: child,
+      ),
+      child: widget.child,
+    );
+  }
+}
 
-                    return StreamBuilder<Map<String, TrackInfo>>(
-                      stream: metadataService.globalStream,
-                      initialData: const {},
-                      builder: (context, metaSnapshot) {
-                        final metaMap = metaSnapshot.data ?? {};
+// ============================================================
+// İSTASYON LİSTESİ + MİNİ OYNATICI
+// ============================================================
+class _StationList extends StatelessWidget {
+  /// Üst başlık (MJJ Radio + ikonlar). Dikeyde listenin üstünde,
+  /// yatayda sol panelin üstünde gösterilir.
+  final Widget header;
+  final List<StationModel> stations;
+  final ValueNotifier<String?> activeCover;
 
-                        return StreamBuilder<MediaItem?>(
-                          stream: audioHandler.mediaItem,
-                          builder: (context, mediaSnapshot) {
-                            final activeStreamUrl = mediaSnapshot.data?.id;
+  const _StationList({
+    required this.header,
+    required this.stations,
+    required this.activeCover,
+  });
 
-                            if (activeStreamUrl != null) {
-                              try {
-                                final activeStation = stations.firstWhere(
-                                  (s) => s.streamUrl == activeStreamUrl,
-                                );
-                                final activeMeta = metaMap[activeStation.id];
-                                final activeCover =
-                                    activeMeta?.coverUrl ??
-                                    activeStation.imageUrl;
-                                if (activeCover != null) {
-                                  WidgetsBinding.instance.addPostFrameCallback((
-                                    _,
-                                  ) {
-                                    _updateBgFromCover(
-                                      activeCover,
-                                      stationId: activeStation.id,
-                                    );
-                                  });
-                                }
-                              } catch (_) {}
+  Future<void> _play(StationModel station) async {
+    try {
+      await (audioHandler as dynamic).playStation(station);
+    } catch (e) {
+      debugPrint('Radyo başlatma hatası: $e');
+    }
+  }
+
+  void _togglePlayback(bool isPlaying) {
+    if (isPlaying) {
+      audioHandler.pause();
+    } else {
+      audioHandler.play();
+    }
+  }
+
+  void _openPlayer(
+    BuildContext context,
+    StationModel station,
+    TrackInfo? track,
+  ) {
+    Navigator.push(
+      context,
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 450),
+        reverseTransitionDuration: const Duration(milliseconds: 400),
+        pageBuilder: (_, _, _) => PlayerScreen(
+          initialStation: station,
+          stations: stations,
+          initialTrack: track,
+        ),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  bool _isDown(StationModel s) {
+    final st = stationHealthService.healthOf(s.id).status;
+    return st == StationStatus.down || st == StationStatus.hidden;
+  }
+
+  /// 5 başarısızlıktan sonra gizlenen istasyon (30 dk'da bir tekrar denenir,
+  /// düzelirse servis durumunu ok yapar ve listeye kendiliğinden döner).
+  bool _isHidden(StationModel s) =>
+      stationHealthService.healthOf(s.id).status == StationStatus.hidden;
+
+  /// Çalışanlar önde, çalışmayanlar (down/hidden) sonda. Kendi içlerinde
+  /// orijinal sıra korunur (indeksle karşılaştırarak kararlı sıralama).
+  List<StationModel> _sorted() {
+    final indexed = stations.asMap().entries.toList()
+      ..sort((a, b) {
+        final byDown = (_isDown(a.value) ? 1 : 0).compareTo(
+          _isDown(b.value) ? 1 : 0,
+        );
+        return byDown != 0 ? byDown : a.key.compareTo(b.key);
+      });
+    return indexed.map((e) => e.value).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Sağlık durumu değişince liste yeniden sıralanır.
+    return ListenableBuilder(
+      listenable: stationHealthService,
+      builder: (context, _) => _buildList(context),
+    );
+  }
+
+  Widget _buildList(BuildContext context) {
+    final sortedStations = _sorted();
+    final offline = stationHealthService.offlineVisible;
+    // İnternet var ama hiçbir radyoya ulaşılamıyor. İnternet yoksa o şerit öncelikli.
+    final unreachable =
+        !offline &&
+        stationHealthService.network == NetworkState.stationsUnreachable;
+    final bannerKind = offline
+        ? _BannerKind.offline
+        : unreachable
+        ? _BannerKind.unreachable
+        : _BannerKind.none;
+
+    return StreamBuilder<Map<String, TrackInfo>>(
+      stream: metadataService.globalStream,
+      initialData: const {},
+      builder: (context, metaSnapshot) {
+        final metaMap = metaSnapshot.data ?? {};
+
+        return StreamBuilder<MediaItem?>(
+          stream: audioHandler.mediaItem,
+          builder: (context, mediaSnapshot) {
+            final activeUrl = mediaSnapshot.data?.id;
+            final active = activeUrl == null
+                ? null
+                : stations.where((s) => s.streamUrl == activeUrl).firstOrNull;
+
+            // Arka plan rengi için çalan kapağı bildir (parça kapağı, yoksa logo).
+            final cover = active == null
+                ? null
+                : (metaMap[active.id]?.coverUrl ?? active.imageUrl);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted && activeCover.value != cover) {
+                activeCover.value = cover;
+              }
+            });
+
+            return StreamBuilder<PlaybackState>(
+              stream: audioHandler.playbackState,
+              builder: (context, playbackSnapshot) {
+                final ps = playbackSnapshot.data?.processingState;
+                final playing = playbackSnapshot.data?.playing ?? false;
+                final isPlaying = active != null && playing;
+                // Bağlanıyor / arabelleğe alıyor: spinner.
+                final isLoading =
+                    active != null &&
+                    (ps == AudioProcessingState.loading ||
+                        ps == AudioProcessingState.buffering);
+                // Ses gerçekten gelmeye başladı: ekolayzır.
+                final hasSound = isPlaying && ps == AudioProcessingState.ready;
+
+                // Gizli istasyonlar listeden kalkar; ama şu an çalan istasyon
+                // gizli işaretlense bile (yeni seçildi, 5. hata geldi) kalır.
+                final visibleStations = sortedStations
+                    .where((s) => !_isHidden(s) || s.id == active?.id)
+                    .toList();
+
+                final listPane = Stack(
+                  children: [
+                    ListView.builder(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                      itemCount: visibleStations.length,
+                      itemBuilder: (context, index) {
+                        final station = visibleStations[index];
+                        final track = metaMap[station.id];
+                        final isActive = active?.id == station.id;
+
+                        return _StationRow(
+                          station: station,
+                          track: track,
+                          isDown: _isDown(station),
+                          offline: offline,
+                          isActive: isActive,
+                          isPlaying: isActive && isPlaying,
+                          isLoading: isActive && isLoading,
+                          hasSound: isActive && hasSound,
+                          onTap: () {
+                            if (isActive) {
+                              _openPlayer(context, station, track);
+                            } else {
+                              _play(station);
                             }
-
-                            return LayoutBuilder(
-                              builder: (context, constraints) {
-                                final int count = stations.length;
-                                final double spacing = 10.0;
-                                final double totalSpacing =
-                                    spacing * (count - 1);
-
-                                final double availableHeight =
-                                    constraints.maxHeight -
-                                    totalSpacing -
-                                    MediaQuery.of(context).padding.bottom -
-                                    20;
-
-                                double inactiveHeight =
-                                    (availableHeight * 0.55) /
-                                    (count > 1 ? count - 1 : 1);
-                                if (inactiveHeight < 70.0) {
-                                  inactiveHeight = 70.0;
-                                }
-                                if (inactiveHeight > 90.0) {
-                                  inactiveHeight = 90.0;
-                                }
-
-                                final bool hasActive =
-                                    activeStreamUrl != null &&
-                                    stations.any(
-                                      (s) => s.streamUrl == activeStreamUrl,
-                                    );
-                                double activeHeight =
-                                    availableHeight -
-                                    (inactiveHeight * (count - 1));
-
-                                if (!hasActive) {
-                                  activeHeight = availableHeight / count;
-                                  inactiveHeight = availableHeight / count;
-                                }
-
-                                return SingleChildScrollView(
-                                  physics: const BouncingScrollPhysics(),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16.0,
-                                    vertical: 8.0,
-                                  ),
-                                  child: Column(
-                                    children: stations.map((station) {
-                                      final bool isActive =
-                                          station.streamUrl == activeStreamUrl;
-
-                                      return Padding(
-                                        padding: EdgeInsets.only(
-                                          bottom: station == stations.last
-                                              ? 0
-                                              : spacing,
-                                        ),
-                                        child: _AccordionStationCard(
-                                          height: isActive
-                                              ? activeHeight
-                                              : inactiveHeight,
-                                          isActive: isActive,
-                                          station: station,
-                                          trackInfo: metaMap[station.id],
-                                          stations: stations,
-                                          vibrantColor:
-                                              _vibrantColors[station.id] ??
-                                              _accent,
-                                          cardBg: _card,
-                                          textMain: _textMain,
-                                          textSub: _textSub,
-                                        ),
-                                      );
-                                    }).toList(),
-                                  ),
-                                );
-                              },
-                            );
+                          },
+                          onButton: () {
+                            if (isActive) {
+                              _togglePlayback(isPlaying);
+                            } else {
+                              _play(station);
+                            }
                           },
                         );
                       },
+                    ),
+                    if (visibleStations.isEmpty)
+                      const Center(
+                        child: Text(
+                          'No stations available right now.',
+                          style: TextStyle(
+                            color: AppColors.textSub,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    // Listeyi itmeden üstüne biner, tıklamayı engellemez.
+                    Positioned(
+                      top: 6,
+                      left: 16,
+                      right: 16,
+                      child: _OfflineBanner(kind: bannerKind),
+                    ),
+                  ],
+                );
+
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final landscape =
+                        constraints.maxWidth > constraints.maxHeight;
+
+                    // ── DİKEY: başlık, liste, altta mini oynatıcı ──
+                    if (!landscape) {
+                      return Column(
+                        children: [
+                          header,
+                          Expanded(child: listPane),
+                          if (active != null)
+                            _MiniPlayer(
+                              station: active,
+                              track: metaMap[active.id],
+                              isPlaying: isPlaying,
+                              isLoading: isLoading,
+                              hasSound: hasSound,
+                              onOpen: () => _openPlayer(
+                                context,
+                                active,
+                                metaMap[active.id],
+                              ),
+                              onToggle: () => _togglePlayback(isPlaying),
+                            ),
+                        ],
+                      );
+                    }
+
+                    // ── YATAY: solda başlık + "şu an çalıyor", sağda liste ──
+                    final leftW = (constraints.maxWidth * 0.38)
+                        .clamp(280.0, 380.0)
+                        .toDouble();
+                    return Row(
+                      children: [
+                        SizedBox(
+                          width: leftW,
+                          child: Column(
+                            children: [
+                              header,
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    0,
+                                    16,
+                                    12,
+                                  ),
+                                  child: active == null
+                                      ? const _NowPlayingPlaceholder()
+                                      : _NowPlayingCard(
+                                          station: active,
+                                          track: metaMap[active.id],
+                                          isPlaying: isPlaying,
+                                          isLoading: isLoading,
+                                          hasSound: hasSound,
+                                          onOpen: () => _openPlayer(
+                                            context,
+                                            active,
+                                            metaMap[active.id],
+                                          ),
+                                          onToggle: () =>
+                                              _togglePlayback(isPlaying),
+                                        ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(child: listPane),
+                      ],
                     );
                   },
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+// ============================================================
+// İNTERNET YOK ŞERİDİ
+// ============================================================
+
+enum _BannerKind { none, offline, unreachable }
+
+/// Animasyonsuz, sadece yumuşak fade. Tıklamayı geçirir.
+/// Kaybolurken son mesajını korur, böylece fade sırasında yazı değişmez.
+class _OfflineBanner extends StatefulWidget {
+  final _BannerKind kind;
+
+  const _OfflineBanner({required this.kind});
+
+  @override
+  State<_OfflineBanner> createState() => _OfflineBannerState();
+}
+
+class _OfflineBannerState extends State<_OfflineBanner> {
+  late _BannerKind _shown;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = widget.kind == _BannerKind.none
+        ? _BannerKind.offline
+        : widget.kind;
+  }
+
+  @override
+  void didUpdateWidget(_OfflineBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.kind != _BannerKind.none) _shown = widget.kind;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = widget.kind != _BannerKind.none;
+    final unreachable = _shown == _BannerKind.unreachable;
+
+    return IgnorePointer(
+      child: AnimatedOpacity(
+        opacity: visible ? 1.0 : 0.0,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceHigh.withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                unreachable ? Icons.cloud_off_rounded : Icons.wifi_off_rounded,
+                size: 16,
+                color: const Color(0xFFFFB74D),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  unreachable
+                      ? 'Could not reach any station. Retrying...'
+                      : 'No internet connection',
+                  style: const TextStyle(
+                    color: Color(0xFFFFB74D),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -364,194 +656,362 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 // ============================================================
-// DİNAMİK AKORDEON KARTI - İNTERAKTİF DASHBOARD VERSİYONU
+// SATIR
 // ============================================================
-class _AccordionStationCard extends StatelessWidget {
-  final double height;
-  final bool isActive;
+class _StationRow extends StatelessWidget {
   final StationModel station;
-  final TrackInfo? trackInfo;
-  final List<StationModel> stations;
-  final Color vibrantColor;
-  final Color cardBg;
-  final Color textMain;
-  final Color textSub;
+  final TrackInfo? track;
+  final bool isDown;
+  final bool offline;
+  final bool isActive;
+  final bool isPlaying;
+  final bool isLoading;
+  final bool hasSound;
+  final VoidCallback onTap;
+  final VoidCallback onButton;
 
-  const _AccordionStationCard({
-    required this.height,
-    required this.isActive,
+  const _StationRow({
     required this.station,
-    required this.trackInfo,
-    required this.stations,
-    required this.vibrantColor,
-    required this.cardBg,
-    required this.textMain,
-    required this.textSub,
+    required this.track,
+    required this.isDown,
+    required this.offline,
+    required this.isActive,
+    required this.isPlaying,
+    required this.isLoading,
+    required this.hasSound,
+    required this.onTap,
+    required this.onButton,
   });
-
-  // MAYMUNCUK FONKSİYONU GÜNCELLENDİ (Senin MyAudioHandler'ı Kullanır)
-  Future<void> _playStation() async {
-    try {
-      // Senin yazdığın "playStation(StationModel station)" metodunu
-      // dynamic ile doğrudan tetikliyoruz. Bu sayede iç yapıyı hiç bozmadan çalar!
-      await (audioHandler as dynamic).playStation(station);
-    } catch (e) {
-      debugPrint("Radyo Başlatma Hatası: $e");
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final String? coverUrl = trackInfo?.coverUrl ?? station.imageUrl;
-    final bool isLocal = trackInfo?.isLocalMatch ?? false;
-    final String trackTitle = trackInfo?.title ?? station.desc ?? station.name;
-    final String artistName = trackInfo?.artist ?? station.name;
+    final title = track?.title ?? station.desc ?? station.name;
+    // Önce çalan parçanın kapağı, yoksa radyo logosu.
+    final coverUrl = track?.coverUrl ?? station.imageUrl;
+    // Etiket sadece gerçekten bozuk istasyonlarda; internet yokken yalnızca soluk.
+    final unavailable = isDown && !isActive && !offline;
+    final dimmed = (isDown || offline) && !isActive;
 
-    final String coverKey = coverUrl ?? station.id;
-    final String titleKey = trackTitle;
-
-    return StreamBuilder<PlaybackState>(
-      stream: audioHandler.playbackState,
-      builder: (context, playbackSnapshot) {
-        final bool isPlaying =
-            isActive && (playbackSnapshot.data?.playing ?? false);
-
-        return GestureDetector(
-          // HitTestBehavior.opaque ÇOK ÖNEMLİ: Şeffaf alanlara tıklamayı da algılar.
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            if (isActive) {
-              Navigator.push(
-                context,
-                PageRouteBuilder(
-                  // YENİ: Uçuş süresini daha premium (yavaş) hissettirmesi için uzattık
-                  transitionDuration: const Duration(milliseconds: 550),
-                  reverseTransitionDuration: const Duration(milliseconds: 500),
-                  pageBuilder: (_, animation, _) => PlayerScreen(
-                    initialStation: station,
-                    stations: stations,
-                    initialTrack: trackInfo,
-                  ),
-                  transitionsBuilder: (_, animation, _, child) =>
-                      FadeTransition(
-                        opacity: CurvedAnimation(
-                          parent: animation,
-                          curve: Curves.easeOutCubic,
-                        ),
-                        child: child,
-                      ),
-                ),
-              );
-            } else {
-              _playStation();
-            }
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 600),
-            curve: Curves.easeOutCubic,
-            height: height,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: cardBg.withOpacity(0.4),
-              borderRadius: BorderRadius.circular(isActive ? 28 : 20),
-              border: isActive
-                  ? Border.all(color: vibrantColor.withOpacity(0.8), width: 2)
-                  : Border.all(color: Colors.white.withOpacity(0.05), width: 1),
-              boxShadow: isActive
-                  ? [
-                      BoxShadow(
-                        color: vibrantColor.withOpacity(0.3),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
-                    ]
-                  : [],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(isActive ? 26 : 18),
-              child: Stack(
-                fit: StackFit.expand,
+    return AnimatedOpacity(
+      opacity: dimmed ? 0.55 : 1.0,
+      duration: const Duration(milliseconds: 400),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Material(
+          color: isActive
+              ? Colors.white.withValues(alpha: 0.07)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
                 children: [
-                  // 1. Katman: Arka Plan Resmi
-                  // ── 1. Katman: Arka Plan Resmi (Hero Animasyonlu) ──
-                  Hero(
-                    tag: 'cover_${station.id}', // Benzersiz uçuş bileti etiketi
-                    child: Material(
-                      type: MaterialType
-                          .transparency, // Uçarken sarı çizgi hatalarını önler
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 800),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder:
-                            (Widget child, Animation<double> animation) {
-                              final isIncoming =
-                                  (child.key as ValueKey).value == coverKey;
-                              final offsetAnimation = isIncoming
-                                  ? Tween<Offset>(
-                                      begin: const Offset(1.0, 0.0),
-                                      end: Offset.zero,
-                                    ).animate(animation)
-                                  : Tween<Offset>(
-                                      begin: const Offset(-1.0, 0.0),
-                                      end: Offset.zero,
-                                    ).animate(animation);
-
-                              return SlideTransition(
-                                position: offsetAnimation,
-                                child: child,
-                              );
-                            },
-                        child: SizedBox(
-                          key: ValueKey(coverKey),
-                          width: double.infinity,
-                          height: double.infinity,
-                          child: _buildCoverBg(coverUrl, isLocal, isActive),
+                  _Artwork(url: coverUrl, size: 52, radius: 12),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          unavailable ? 'Currently unavailable' : title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: unavailable
+                                ? const Color(0xFFFFB74D)
+                                : (isActive
+                                      ? AppColors.accentSoft
+                                      : AppColors.textMain),
+                            fontSize: 15,
+                            fontWeight: unavailable
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                          ),
                         ),
+                        const SizedBox(height: 2),
+                        Text(
+                          station.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textSub,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (isActive) ...[
+                    _PlayStatus(isLoading: isLoading, hasSound: hasSound),
+                    const SizedBox(width: 8),
+                  ],
+                  _RoundButton(
+                    isActive: isActive,
+                    isPlaying: isPlaying,
+                    onTap: onButton,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// MİNİ OYNATICI
+// ============================================================
+class _MiniPlayer extends StatelessWidget {
+  final StationModel station;
+  final TrackInfo? track;
+  final bool isPlaying;
+  final bool isLoading;
+  final bool hasSound;
+  final VoidCallback onOpen;
+  final VoidCallback onToggle;
+
+  const _MiniPlayer({
+    required this.station,
+    required this.track,
+    required this.isPlaying,
+    required this.isLoading,
+    required this.hasSound,
+    required this.onOpen,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final title = track?.title ?? station.desc ?? station.name;
+    final coverUrl = track?.coverUrl ?? station.imageUrl;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: Material(
+        color: AppColors.surfaceHigh,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                Hero(
+                  tag: 'cover_${station.id}',
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: _Artwork(url: coverUrl, size: 48, radius: 10),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.centerLeft,
+                          children: [...previous, ?current],
+                        ),
+                        child: Text(
+                          title,
+                          key: ValueKey(title),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textMain,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        station.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.textSub,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _PlayStatus(isLoading: isLoading, hasSound: hasSound),
+                const SizedBox(width: 8),
+                _RoundButton(
+                  isActive: true,
+                  isPlaying: isPlaying,
+                  onTap: onToggle,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// OYNATMA DURUMU (spinner / ekolayzır) + YATAY "ŞU AN ÇALIYOR"
+// ============================================================
+
+/// Sabit boyutlu yuva: bağlanırken dönen halka, ses gelince ekolayzır,
+/// diğer durumlarda boş. Yuva sabit olduğu için düzen kaymaz.
+class _PlayStatus extends StatelessWidget {
+  final bool isLoading;
+  final bool hasSound;
+
+  const _PlayStatus({required this.isLoading, required this.hasSound});
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget child;
+    if (isLoading) {
+      child = SizedBox(
+        key: const ValueKey('loading'),
+        width: 16,
+        height: 16,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: AppColors.accentSoft,
+        ),
+      );
+    } else if (hasSound) {
+      child = SmartEqualizer(
+        key: const ValueKey('eq'),
+        isPlaying: true,
+        color: AppColors.accentSoft,
+        barCount: 5,
+        barWidth: 2.5,
+        barMargin: 1.0,
+        minHeight: 3.0,
+        amplitude: 14.0,
+      );
+    } else {
+      child = const SizedBox.shrink(key: ValueKey('none'));
+    }
+
+    return SizedBox(
+      width: 28,
+      height: 22,
+      child: Center(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Yatay düzende sol panel: büyük kapak, parça/radyo adı, durum, oynat butonu.
+class _NowPlayingCard extends StatelessWidget {
+  final StationModel station;
+  final TrackInfo? track;
+  final bool isPlaying;
+  final bool isLoading;
+  final bool hasSound;
+  final VoidCallback onOpen;
+  final VoidCallback onToggle;
+
+  const _NowPlayingCard({
+    required this.station,
+    required this.track,
+    required this.isPlaying,
+    required this.isLoading,
+    required this.hasSound,
+    required this.onOpen,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final title = track?.title ?? station.desc ?? station.name;
+    final coverUrl = track?.coverUrl ?? station.imageUrl;
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        // Kapak: kalan yüksekliğe ve genişliğe göre kare.
+        var side = c.maxHeight - 124;
+        if (side > c.maxWidth) side = c.maxWidth;
+        if (side > 280) side = 280;
+        if (side < 96) side = 96;
+
+        return Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: side,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onOpen,
+                    child: Hero(
+                      tag: 'cover_${station.id}',
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: _Artwork(url: coverUrl, size: side, radius: 18),
                       ),
                     ),
                   ),
-
-                  // 2. Katman: Karartma Filtresi
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 600),
-                    decoration: BoxDecoration(
-                      gradient: isActive
-                          ? LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withOpacity(0.2),
-                                Colors.black.withOpacity(0.9),
-                              ],
-                            )
-                          : LinearGradient(
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                              colors: [
-                                Colors.black.withOpacity(0.85),
-                                Colors.black.withOpacity(0.6),
-                              ],
-                            ),
+                  const SizedBox(height: 12),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onOpen,
+                    child: Column(
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.textMain,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          station.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.textSub,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-
-                  // 3. Katman: İçerik
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 400),
-                    child: isActive
-                        ? _buildActiveUI(
-                            trackTitle,
-                            artistName,
-                            titleKey,
-                            isPlaying,
-                          )
-                        : _buildInactiveUI(
-                            trackTitle,
-                            titleKey,
-                            coverUrl,
-                            isLocal,
-                          ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _PlayStatus(isLoading: isLoading, hasSound: hasSound),
+                      const SizedBox(width: 12),
+                      _RoundButton(
+                        isActive: true,
+                        isPlaying: isPlaying,
+                        onTap: onToggle,
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -561,299 +1021,125 @@ class _AccordionStationCard extends StatelessWidget {
       },
     );
   }
+}
 
-  // ── AKTİF (GENİŞLETİLMİŞ) ARAYÜZ ──
-  Widget _buildActiveUI(
-    String title,
-    String artist,
-    String titleKey,
-    bool isPlaying,
-  ) {
-    return Padding(
-      key: const ValueKey('activeUI'),
-      padding: const EdgeInsets.all(20.0),
-      child: Stack(
+/// Henüz radyo seçilmediyse yatay sol panelde gösterilir.
+class _NowPlayingPlaceholder extends StatelessWidget {
+  const _NowPlayingPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Sol üst: Radyo Logosu
-          Positioned(
-            top: 0,
-            left: 0,
-            child: Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                /*
-                border: Border.all(
-                  color: Colors.white.withOpacity(0.2),
-                  width: 1.5,
-                ),
-                */
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.4),
-                    blurRadius: 8,
-                  ),
-                ],
-              ),
-              child: ClipOval(
-                child: _buildCoverBg(station.imageUrl, false, false),
-              ),
-            ),
+          Icon(
+            Icons.radio_rounded,
+            size: 40,
+            color: AppColors.textSub.withValues(alpha: 0.5),
           ),
-
-          // Sağ üst: Ekolayzer ve Play/Pause Butonu
-          Positioned(
-            top: 0,
-            right: 0,
-            child: Row(
-              children: [
-                EqualizerBars(isPlaying: isPlaying, color: vibrantColor),
-                const SizedBox(width: 12),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    // Senin sınıfında standart play() ve pause() metotları bulunuyor
-                    if (isPlaying) {
-                      audioHandler.pause();
-                    } else {
-                      audioHandler.play();
-                    }
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: vibrantColor.withOpacity(0.2),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: vibrantColor.withOpacity(0.5)),
-                    ),
-                    child: Icon(
-                      isPlaying
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                      color: textMain,
-                      size: 24,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Sol alt: Şarkı ve Sanatçı Bilgisi
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 600),
-              switchInCurve: Curves.easeOutBack,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) {
-                final isIncoming = (child.key as ValueKey).value == titleKey;
-                final offsetAnimation = isIncoming
-                    ? Tween<Offset>(
-                        begin: const Offset(0.0, 0.5),
-                        end: Offset.zero,
-                      ).animate(animation)
-                    : Tween<Offset>(
-                        begin: const Offset(0.0, -0.5),
-                        end: Offset.zero,
-                      ).animate(animation);
-
-                return FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
-                    position: offsetAnimation,
-                    child: child,
-                  ),
-                );
-              },
-              child: SizedBox(
-                key: ValueKey(titleKey),
-                width: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: textMain,
-                        fontSize: 18,
-                        height: 1.1,
-                        fontWeight: FontWeight.bold,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black.withOpacity(0.8),
-                            blurRadius: 10,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: textSub.withOpacity(0.9),
-                        fontSize: 12,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black.withOpacity(0.8),
-                            blurRadius: 6,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          const SizedBox(height: 10),
+          const Text(
+            'Select a station',
+            style: TextStyle(color: AppColors.textSub, fontSize: 13),
           ),
         ],
       ),
     );
   }
+}
 
-  // ── PASİF (SIKIŞTIRILMIŞ) ARAYÜZ ──
-  Widget _buildInactiveUI(
-    String title,
-    String titleKey,
-    String? coverUrl,
-    bool isLocal,
-  ) {
-    return Padding(
-      key: const ValueKey('inactiveUI'),
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      child: Row(
-        children: [
-          // Küçük Yuvarlak Logo
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white.withOpacity(0.2),
-                width: 1.5,
-              ),
-            ),
-            child: ClipOval(child: _buildCoverBg(coverUrl, isLocal, false)),
-          ),
-          const SizedBox(width: 16),
+// ============================================================
+// KÜÇÜK PARÇALAR
+// ============================================================
 
-          // Metin Alanı
-          // Metin Alanı
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 500),
-              transitionBuilder: (child, animation) {
-                return FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, 0.3),
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: child,
-                  ),
-                );
-              },
-              // ÇÖZÜM: SizedBox ile genişliği fulleyip sola yaslıyoruz
-              child: SizedBox(
-                key: ValueKey(titleKey),
-                width: double.infinity, // <--- İŞTE BÜTÜN SIR BURADA
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start, // Sola hizalar
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: textMain,
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      station.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: textSub.withOpacity(0.6),
-                        fontSize: 10,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          // Dinle / Play Butonu
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _playStation,
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.play_arrow_rounded, color: textMain, size: 20),
-            ),
-          ),
-        ],
+/// Aktifse dolu mavi daire (oynat/duraklat), değilse sade oynat ikonu.
+class _RoundButton extends StatelessWidget {
+  final bool isActive;
+  final bool isPlaying;
+  final VoidCallback onTap;
+
+  const _RoundButton({
+    required this.isActive,
+    required this.isPlaying,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: isActive ? AppColors.accent : Colors.transparent,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          isActive && isPlaying
+              ? Icons.pause_rounded
+              : Icons.play_arrow_rounded,
+          color: isActive ? Colors.white : AppColors.textSub,
+          size: isActive ? 22 : 28,
+        ),
       ),
     );
   }
+}
 
-  Widget _buildCoverBg(String? url, bool isLocal, bool scaleAnim) {
-    Widget imageWidget;
-    if (url == null || url.isEmpty) {
-      imageWidget = _buildFallbackBg();
-    } else if (isLocal) {
-      imageWidget = Image.asset(
-        url,
+/// Asset veya ağ görselini aynı yerden yükler. Görsel değişince yumuşakça
+/// geçiş yapar, hata/boş durumda yer tutucu gösterir.
+class _Artwork extends StatelessWidget {
+  final String? url;
+  final double size;
+  final double radius;
+
+  const _Artwork({required this.url, required this.size, required this.radius});
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = Container(
+      width: size,
+      height: size,
+      color: AppColors.surfaceHigh,
+      child: Icon(
+        Icons.music_note_rounded,
+        color: AppColors.textSub,
+        size: size * 0.45,
+      ),
+    );
+
+    final u = url;
+    final Widget image;
+    if (u == null || u.isEmpty) {
+      image = placeholder;
+    } else if (u.startsWith('http')) {
+      image = CachedNetworkImage(
+        imageUrl: u,
+        width: size,
+        height: size,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _buildFallbackBg(),
+        placeholder: (_, _) => placeholder,
+        errorWidget: (_, _, _) => placeholder,
       );
     } else {
-      imageWidget = Image.network(
-        url,
+      image = Image.asset(
+        u,
+        width: size,
+        height: size,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _buildFallbackBg(),
+        errorBuilder: (_, _, _) => placeholder,
       );
     }
 
-    if (scaleAnim) {
-      return AnimatedScale(
-        scale: 1.05,
-        duration: const Duration(seconds: 10),
-        curve: Curves.linear,
-        child: imageWidget,
-      );
-    }
-    return imageWidget;
-  }
-
-  Widget _buildFallbackBg() {
-    final stationImg = station.imageUrl;
-    if (stationImg != null && stationImg.isNotEmpty) {
-      return Opacity(
-        opacity: isActive ? 0.7 : 0.4,
-        child: stationImg.startsWith('http')
-            ? Image.network(stationImg, fit: BoxFit.cover)
-            : Image.asset(stationImg, fit: BoxFit.cover),
-      );
-    }
-    return Container(color: cardBg);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        child: KeyedSubtree(key: ValueKey(u ?? ''), child: image),
+      ),
+    );
   }
 }

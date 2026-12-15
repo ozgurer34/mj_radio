@@ -1,5 +1,5 @@
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DynamicParticles extends StatefulWidget {
   final bool isPlaying;
@@ -127,7 +127,7 @@ class _ParticlePainter extends CustomPainter {
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
 
     for (var p in particles) {
-      paint.color = color.withOpacity(p.opacity);
+      paint.color = color.withValues(alpha: p.opacity);
       canvas.drawCircle(
         Offset(p.x * size.width, p.y * size.height),
         p.size,

@@ -38,7 +38,7 @@ class StationModel {
       // YENİ EKLENEN JSON EŞLEŞTİRMELERİ
       location: json['location'] as String?,
       longDesc: json['longDesc'] as String?,
-      websiteUrl: json['websiteURL'] as String?,
+      websiteUrl: (json['websiteUrl'] ?? json['websiteURL']) as String?,
     );
   }
 

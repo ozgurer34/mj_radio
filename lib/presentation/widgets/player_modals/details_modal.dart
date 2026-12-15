@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:translator/translator.dart';
 import '../../../data/models/track_info.dart';
 import '../../../service_locator.dart';
@@ -28,7 +28,7 @@ void showDetailsModal(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    barrierColor: Colors.black.withOpacity(0.25),
+    barrierColor: Colors.black.withValues(alpha: 0.25),
     builder: (ctx) {
       return _DetailsSheet(
         type: type,
@@ -145,7 +145,7 @@ class _DetailsSheetState extends State<_DetailsSheet> {
       height: 1.8,
       shadows: [
         Shadow(
-          color: Colors.black.withOpacity(0.8),
+          color: Colors.black.withValues(alpha: 0.8),
           offset: const Offset(1.5, 1.5),
           blurRadius: 3.0,
         ),
@@ -264,14 +264,14 @@ class _DetailsSheetState extends State<_DetailsSheet> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    widget.bgStart.withOpacity(0.72),
-                    widget.bgEnd.withOpacity(0.92),
+                    widget.bgStart.withValues(alpha: 0.72),
+                    widget.bgEnd.withValues(alpha: 0.92),
                   ],
                 ),
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(28),
                 ),
-                border: Border.all(color: Colors.white.withOpacity(0.07)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
               ),
               child: ListView(
                 controller: scrollController,
@@ -284,7 +284,7 @@ class _DetailsSheetState extends State<_DetailsSheet> {
                       width: 32,
                       height: 3.5,
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.18),
+                        color: Colors.white.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -341,13 +341,13 @@ class _DetailsSheetState extends State<_DetailsSheet> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: _isTranslated
-                                        ? widget.accent.withOpacity(0.25)
-                                        : Colors.white.withOpacity(0.08),
+                                        ? widget.accent.withValues(alpha: 0.25)
+                                        : Colors.white.withValues(alpha: 0.08),
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
                                       color: _isTranslated
-                                          ? widget.accent.withOpacity(0.6)
-                                          : Colors.white.withOpacity(0.15),
+                                          ? widget.accent.withValues(alpha: 0.6)
+                                          : Colors.white.withValues(alpha: 0.15),
                                     ),
                                   ),
                                   child: Row(
@@ -382,7 +382,7 @@ class _DetailsSheetState extends State<_DetailsSheet> {
                   ),
 
                   const SizedBox(height: 14),
-                  Divider(color: Colors.white.withOpacity(0.08)),
+                  Divider(color: Colors.white.withValues(alpha: 0.08)),
                   const SizedBox(height: 12),
 
                   // İçerik
@@ -409,7 +409,7 @@ class _DetailsSheetState extends State<_DetailsSheet> {
             child: Text(
               label,
               style: TextStyle(
-                color: widget.accent.withOpacity(0.8),
+                color: widget.accent.withValues(alpha: 0.8),
                 fontWeight: FontWeight.w600,
                 fontSize: 11,
                 letterSpacing: 0.5,

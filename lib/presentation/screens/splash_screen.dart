@@ -1,5 +1,5 @@
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:mjj_radio/service_locator.dart';
 
@@ -294,7 +294,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   Text(
                                     'mjizle.com',
                                     style: TextStyle(
-                                      color: Colors.white.withOpacity(0.3),
+                                      color: Colors.white.withValues(alpha: 0.3),
                                       fontSize: 12,
                                       letterSpacing: 4,
                                       fontWeight: FontWeight.w300,
@@ -396,8 +396,8 @@ class _BurstPainter extends CustomPainter {
       ..strokeWidth = 3.0
       ..shader = RadialGradient(
         colors: [
-          const Color(0xFF4A90D9).withOpacity(opacity),
-          const Color(0xFF7EC8E3).withOpacity(opacity * 0.6),
+          const Color(0xFF4A90D9).withValues(alpha: opacity),
+          const Color(0xFF7EC8E3).withValues(alpha: opacity * 0.6),
           Colors.transparent,
         ],
       ).createShader(Rect.fromCircle(center: center, radius: radius));
@@ -410,8 +410,8 @@ class _BurstPainter extends CustomPainter {
         ..style = PaintingStyle.fill
         ..shader = RadialGradient(
           colors: [
-            Colors.white.withOpacity(opacity * 0.6),
-            const Color(0xFF4A90D9).withOpacity(opacity * 0.3),
+            Colors.white.withValues(alpha: opacity * 0.6),
+            const Color(0xFF4A90D9).withValues(alpha: opacity * 0.3),
             Colors.transparent,
           ],
         ).createShader(Rect.fromCircle(center: center, radius: radius * 0.5));

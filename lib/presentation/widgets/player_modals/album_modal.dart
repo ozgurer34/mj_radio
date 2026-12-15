@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mjj_radio/presentation/screens/album_detail_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../data/models/track_info.dart';
@@ -30,7 +30,7 @@ void showAlbumModal(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    barrierColor: Colors.black.withOpacity(0.25),
+    barrierColor: Colors.black.withValues(alpha: 0.25),
     builder: (ctx) {
       return DraggableScrollableSheet(
         initialChildSize: 0.65,
@@ -94,12 +94,12 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                widget.bgStart.withOpacity(0.75),
-                widget.bgEnd.withOpacity(0.95),
+                widget.bgStart.withValues(alpha: 0.75),
+                widget.bgEnd.withValues(alpha: 0.95),
               ],
             ),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border.all(color: Colors.white.withOpacity(0.07)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
           ),
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 280),
@@ -185,9 +185,9 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.05),
+          color: Colors.white.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white.withOpacity(0.08)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
         ),
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -236,7 +236,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
                         Text(
                           date,
                           style: TextStyle(
-                            color: widget.textSub.withOpacity(0.6),
+                            color: widget.textSub.withValues(alpha: 0.6),
                             fontSize: 11,
                           ),
                         ),
@@ -248,7 +248,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
                           Text(
                             '${tracks.length} tracks',
                             style: TextStyle(
-                              color: widget.textSub.withOpacity(0.45),
+                              color: widget.textSub.withValues(alpha: 0.45),
                               fontSize: 11,
                             ),
                           ),
@@ -256,13 +256,13 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
                           Icon(
                             Icons.open_in_new,
                             size: 10,
-                            color: widget.accent.withOpacity(0.7),
+                            color: widget.accent.withValues(alpha: 0.7),
                           ),
                           const SizedBox(width: 2),
                           Text(
                             "View Full Album",
                             style: TextStyle(
-                              color: widget.accent.withOpacity(0.7),
+                              color: widget.accent.withValues(alpha: 0.7),
                               fontSize: 9,
                             ),
                           ),
@@ -275,7 +275,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
             ),
             if (tracks.isNotEmpty) ...[
               const SizedBox(height: 14),
-              Divider(color: Colors.white.withOpacity(0.07)),
+              Divider(color: Colors.white.withValues(alpha: 0.07)),
               const SizedBox(height: 8),
               ...tracks.asMap().entries.map((e) {
                 final i = e.key;
@@ -289,7 +289,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
                         child: Text(
                           '${i + 1}',
                           style: TextStyle(
-                            color: widget.textSub.withOpacity(0.3),
+                            color: widget.textSub.withValues(alpha: 0.3),
                             fontSize: 11,
                           ),
                         ),
@@ -329,7 +329,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withOpacity(0.08)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
         ),
         child: Stack(
           children: [
@@ -361,7 +361,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
                       end: Alignment.bottomCenter,
                       colors: [
                         Colors.transparent,
-                        Colors.black.withOpacity(0.65),
+                        Colors.black.withValues(alpha: 0.65),
                       ],
                     ),
                   ),
@@ -374,10 +374,10 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
                   width: 52,
                   height: 52,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.15),
+                    color: Colors.white.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: Colors.white.withOpacity(0.5),
+                      color: Colors.white.withValues(alpha: 0.5),
                       width: 2,
                     ),
                   ),
@@ -401,7 +401,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFF0000).withOpacity(0.85),
+                      color: const Color(0xFFFF0000).withValues(alpha: 0.85),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: const Text(
@@ -477,7 +477,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
                           child: Container(
                             padding: const EdgeInsets.all(3),
                             decoration: BoxDecoration(
-                              color: widget.accent.withOpacity(0.85),
+                              color: widget.accent.withValues(alpha: 0.85),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
@@ -504,7 +504,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
                     Text(
                       album['date'],
                       style: TextStyle(
-                        color: widget.textSub.withOpacity(0.4),
+                        color: widget.textSub.withValues(alpha: 0.4),
                         fontSize: 9,
                       ),
                     ),
@@ -533,7 +533,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.08),
+                    color: Colors.white.withValues(alpha: 0.08),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -566,7 +566,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
       width: 32,
       height: 3.5,
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.18),
+        color: Colors.white.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(2),
       ),
     ),
@@ -592,7 +592,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
               Text(
                 label,
                 style: TextStyle(
-                  color: widget.textSub.withOpacity(0.5),
+                  color: widget.textSub.withValues(alpha: 0.5),
                   fontSize: 10,
                   letterSpacing: 1,
                   fontWeight: FontWeight.w600,
@@ -626,7 +626,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
   Widget _buildSectionLabel(String text) => Text(
     text.toUpperCase(),
     style: TextStyle(
-      color: widget.textSub.withOpacity(0.45),
+      color: widget.textSub.withValues(alpha: 0.45),
       fontSize: 10,
       letterSpacing: 1.5,
       fontWeight: FontWeight.w700,
@@ -644,7 +644,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
         ),
         child: Icon(
           Icons.album_rounded,
-          color: widget.textSub.withOpacity(0.4),
+          color: widget.textSub.withValues(alpha: 0.4),
           size: size * 0.4,
         ),
       );
@@ -661,7 +661,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
                 color: widget.buttonBg,
                 child: Icon(
                   Icons.album_rounded,
-                  color: widget.textSub.withOpacity(0.4),
+                  color: widget.textSub.withValues(alpha: 0.4),
                 ),
               ),
             )
@@ -672,7 +672,7 @@ class _AlbumModalContentState extends State<AlbumModalContent> {
                 color: widget.buttonBg,
                 child: Icon(
                   Icons.album_rounded,
-                  color: widget.textSub.withOpacity(0.4),
+                  color: widget.textSub.withValues(alpha: 0.4),
                 ),
               ),
             ),

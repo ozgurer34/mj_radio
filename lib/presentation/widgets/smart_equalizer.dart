@@ -1,15 +1,36 @@
 import 'dart:async';
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SmartEqualizer extends StatefulWidget {
   final bool isPlaying;
   final Color color;
 
+  /// Çubuk sayısı. Çalışma sırasında değiştirilmemeli.
+  final int barCount;
+
+  /// Tek çubuğun genişliği.
+  final double barWidth;
+
+  /// Çubukların sağ/sol boşluğu (her yana).
+  final double barMargin;
+
+  /// Dinlenme (sessiz) yüksekliği.
+  final double minHeight;
+
+  /// minHeight'in üstüne eklenebilecek en fazla yükseklik.
+  final double amplitude;
+
+  // Varsayılanlar önceki görünümle birebir aynıdır (Player ekranı).
   const SmartEqualizer({
     super.key,
     required this.isPlaying,
     required this.color,
+    this.barCount = 12,
+    this.barWidth = 3.5,
+    this.barMargin = 1.5,
+    this.minHeight = 4.0,
+    this.amplitude = 24.0,
   });
 
   @override
@@ -17,7 +38,6 @@ class SmartEqualizer extends StatefulWidget {
 }
 
 class _SmartEqualizerState extends State<SmartEqualizer> {
-  final int _barCount = 12; // Daha profesyonel görünüm için 12 çubuk
   late List<double> _heights;
   Timer? _timer;
   final Random _rnd = Random();
@@ -25,7 +45,7 @@ class _SmartEqualizerState extends State<SmartEqualizer> {
   @override
   void initState() {
     super.initState();
-    _heights = List.generate(_barCount, (index) => 4.0); // Başlangıç yüksekliği
+    _heights = List.generate(widget.barCount, (index) => widget.minHeight);
     if (widget.isPlaying) _startAnimation();
   }
 
@@ -43,12 +63,13 @@ class _SmartEqualizerState extends State<SmartEqualizer> {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(milliseconds: 150), (timer) {
       if (!mounted) return;
+      final count = _heights.length;
       setState(() {
-        for (int i = 0; i < _barCount; i++) {
+        for (int i = 0; i < count; i++) {
           // Ortadaki çubuklar daha yükseğe zıplar (Gerçekçi Spektrum mantığı)
-          double multiplier =
-              1.0 - (abs(i - (_barCount / 2)) / (_barCount / 2)) * 0.5;
-          _heights[i] = 4.0 + _rnd.nextDouble() * 24.0 * multiplier;
+          double multiplier = 1.0 - (abs(i - (count / 2)) / (count / 2)) * 0.5;
+          _heights[i] =
+              widget.minHeight + _rnd.nextDouble() * widget.amplitude * multiplier;
         }
       });
     });
@@ -58,9 +79,9 @@ class _SmartEqualizerState extends State<SmartEqualizer> {
     _timer?.cancel();
     if (!mounted) return;
     setState(() {
-      // Pause'a basıldığında çubuklar yumuşakça 4.0 piksele insin
-      for (int i = 0; i < _barCount; i++) {
-        _heights[i] = 4.0;
+      // Pause'a basıldığında çubuklar yumuşakça en alçak yüksekliğe insin
+      for (int i = 0; i < _heights.length; i++) {
+        _heights[i] = widget.minHeight;
       }
     });
   }
@@ -79,19 +100,19 @@ class _SmartEqualizerState extends State<SmartEqualizer> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
-      children: List.generate(_barCount, (index) {
+      children: List.generate(_heights.length, (index) {
         return AnimatedContainer(
           duration: Duration(milliseconds: widget.isPlaying ? 200 : 600),
           curve: widget.isPlaying ? Curves.easeOutCubic : Curves.bounceOut,
-          margin: const EdgeInsets.symmetric(horizontal: 1.5),
-          width: 3.5,
+          margin: EdgeInsets.symmetric(horizontal: widget.barMargin),
+          width: widget.barWidth,
           height: _heights[index],
           decoration: BoxDecoration(
             color: widget.color,
             borderRadius: BorderRadius.circular(2),
             boxShadow: [
               BoxShadow(
-                color: widget.color.withOpacity(0.5),
+                color: widget.color.withValues(alpha: 0.5),
                 blurRadius: 4,
                 offset: const Offset(0, 1),
               ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 /// fan_carousel_image_slider paketinin "Type 1" görünümüne benzer bir efekt:
@@ -72,11 +72,11 @@ class _PeekCarouselState extends State<PeekCarousel> {
                         imageUrl: widget.imageUrls[index],
                         fit: BoxFit.cover,
                         width: double.infinity,
-                        placeholder: (_, __) => Container(
-                          color: Colors.white.withOpacity(0.05),
+                        placeholder: (_, _) => Container(
+                          color: Colors.white.withValues(alpha: 0.05),
                         ),
-                        errorWidget: (_, __, ___) => Container(
-                          color: Colors.white.withOpacity(0.05),
+                        errorWidget: (_, _, _) => Container(
+                          color: Colors.white.withValues(alpha: 0.05),
                           child: const Center(
                             child: Icon(
                               Icons.broken_image_rounded,

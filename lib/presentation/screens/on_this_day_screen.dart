@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:ui';
 import '../../data/models/on_this_day_model.dart';
@@ -210,7 +210,7 @@ class _OnThisDayScreenState extends State<OnThisDayScreen> {
         children: [
           _buildDaySection(),
           const SizedBox(height: 8),
-          Divider(color: Colors.white.withOpacity(0.06), height: 32),
+          Divider(color: Colors.white.withValues(alpha: 0.06), height: 32),
           _buildYearSection(),
         ],
       ),
@@ -300,7 +300,7 @@ class _OnThisDayScreenState extends State<OnThisDayScreen> {
                   child: Center(
                     child: Text(
                       'Nothing recorded for this day.',
-                      style: TextStyle(color: _textSub.withOpacity(0.4)),
+                      style: TextStyle(color: _textSub.withValues(alpha: 0.4)),
                     ),
                   ),
                 );
@@ -335,7 +335,7 @@ class _OnThisDayScreenState extends State<OnThisDayScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Text(
           'No archive data found.',
-          style: TextStyle(color: _textSub.withOpacity(0.5)),
+          style: TextStyle(color: _textSub.withValues(alpha: 0.5)),
         ),
       );
     }
@@ -382,7 +382,7 @@ class _OnThisDayScreenState extends State<OnThisDayScreen> {
                 onTap: () => _shiftYear(-1),
                 child: Icon(
                   Icons.chevron_left_rounded,
-                  color: _yearIndex > 0 ? _textMain : _textSub.withOpacity(0.2),
+                  color: _yearIndex > 0 ? _textMain : _textSub.withValues(alpha: 0.2),
                   size: 32,
                 ),
               ),
@@ -432,7 +432,7 @@ class _OnThisDayScreenState extends State<OnThisDayScreen> {
                   Icons.chevron_right_rounded,
                   color: _yearIndex < _years!.length - 1
                       ? _textMain
-                      : _textSub.withOpacity(0.2),
+                      : _textSub.withValues(alpha: 0.2),
                   size: 32,
                 ),
               ),
@@ -457,7 +457,7 @@ class _OnThisDayScreenState extends State<OnThisDayScreen> {
                   child: Center(
                     child: Text(
                       'No events recorded for $currentYear.',
-                      style: TextStyle(color: _textSub.withOpacity(0.4)),
+                      style: TextStyle(color: _textSub.withValues(alpha: 0.4)),
                     ),
                   ),
                 );
@@ -509,10 +509,10 @@ class _EntryTile extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: _card.withOpacity(highlighted ? 0.7 : 0.4),
+          color: _card.withValues(alpha: highlighted ? 0.7 : 0.4),
           borderRadius: BorderRadius.circular(14),
           border: highlighted
-              ? Border.all(color: _accent.withOpacity(0.35))
+              ? Border.all(color: _accent.withValues(alpha: 0.35))
               : null,
         ),
         child: Row(
@@ -526,15 +526,15 @@ class _EntryTile extends StatelessWidget {
                   width: 52,
                   height: 52,
                   fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) => Container(
+                  errorWidget: (_, _, _) => Container(
                     width: 52,
                     height: 52,
-                    color: Colors.white.withOpacity(0.05),
+                    color: Colors.white.withValues(alpha: 0.05),
                   ),
-                  placeholder: (_, __) => Container(
+                  placeholder: (_, _) => Container(
                     width: 52,
                     height: 52,
-                    color: Colors.white.withOpacity(0.05),
+                    color: Colors.white.withValues(alpha: 0.05),
                   ),
                 ),
               ),

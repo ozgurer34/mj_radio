@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:translator/translator.dart';
 import 'package:palette_generator/palette_generator.dart'; // DİNAMİK RENK İÇİN
@@ -100,7 +100,7 @@ class _SongDetailScreenState extends State<SongDetailScreen> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      barrierColor: Colors.black.withOpacity(0.5),
+      barrierColor: Colors.black.withValues(alpha: 0.5),
       builder: (ctx) => _TranslationModal(
         title: title,
         content: content,
@@ -178,7 +178,7 @@ class _SongDetailScreenState extends State<SongDetailScreen> {
                       Image.asset(
                         coverUrl,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(color: _cardBg),
+                        errorBuilder: (_, _, _) => Container(color: _cardBg),
                       )
                     else
                       Container(
@@ -186,7 +186,7 @@ class _SongDetailScreenState extends State<SongDetailScreen> {
                         child: Icon(
                           Icons.music_note,
                           size: 100,
-                          color: _textSub.withOpacity(0.3),
+                          color: _textSub.withValues(alpha: 0.3),
                         ),
                       ),
                     Container(
@@ -194,7 +194,7 @@ class _SongDetailScreenState extends State<SongDetailScreen> {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, _bgEnd.withOpacity(0.9)],
+                          colors: [Colors.transparent, _bgEnd.withValues(alpha: 0.9)],
                         ),
                       ),
                     ),
@@ -227,10 +227,10 @@ class _SongDetailScreenState extends State<SongDetailScreen> {
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.05),
+                          color: Colors.white.withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: Colors.white.withOpacity(0.1),
+                            color: Colors.white.withValues(alpha: 0.1),
                           ),
                         ),
                         child: Row(
@@ -341,9 +341,9 @@ class _SongDetailScreenState extends State<SongDetailScreen> {
       margin: const EdgeInsets.only(bottom: 20),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _cardBg.withOpacity(0.5),
+        color: _cardBg.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -355,7 +355,7 @@ class _SongDetailScreenState extends State<SongDetailScreen> {
               Text(
                 title.toUpperCase(),
                 style: TextStyle(
-                  color: _textSub.withOpacity(0.7),
+                  color: _textSub.withValues(alpha: 0.7),
                   letterSpacing: 1.5,
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
@@ -382,9 +382,9 @@ class _SongDetailScreenState extends State<SongDetailScreen> {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: _accent.withOpacity(0.2),
+                  color: _accent.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: _accent.withOpacity(0.5)),
+                  border: Border.all(color: _accent.withValues(alpha: 0.5)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -424,7 +424,7 @@ class _SongDetailScreenState extends State<SongDetailScreen> {
           fontWeight: FontWeight.bold,
         ),
       ),
-      backgroundColor: color.withOpacity(0.85),
+      backgroundColor: color.withValues(alpha: 0.85),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       side: BorderSide.none,
       onPressed: onTap,
@@ -437,7 +437,7 @@ class _SongDetailScreenState extends State<SongDetailScreen> {
       child: Text(
         title.toUpperCase(),
         style: TextStyle(
-          color: _textSub.withOpacity(0.5),
+          color: _textSub.withValues(alpha: 0.5),
           letterSpacing: 1.5,
           fontWeight: FontWeight.bold,
           fontSize: 12,
@@ -457,9 +457,9 @@ class _SongDetailScreenState extends State<SongDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _cardBg.withOpacity(0.5),
+        color: _cardBg.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
         children: [
@@ -562,10 +562,11 @@ class _TranslationModalState extends State<_TranslationModal> {
       });
     } catch (e) {
       setState(() => _isTranslating = false);
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text("Translation failed: $e")));
+      }
     }
   }
 
@@ -588,14 +589,14 @@ class _TranslationModalState extends State<_TranslationModal> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    widget.bgStart.withOpacity(0.8),
-                    widget.bgEnd.withOpacity(0.95),
+                    widget.bgStart.withValues(alpha: 0.8),
+                    widget.bgEnd.withValues(alpha: 0.95),
                   ],
                 ),
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(28),
                 ),
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
               ),
               child: ListView(
                 controller: scrollController,
@@ -607,7 +608,7 @@ class _TranslationModalState extends State<_TranslationModal> {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -651,8 +652,8 @@ class _TranslationModalState extends State<_TranslationModal> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: _isTranslated
-                                      ? widget.accent.withOpacity(0.2)
-                                      : Colors.white.withOpacity(0.1),
+                                      ? widget.accent.withValues(alpha: 0.2)
+                                      : Colors.white.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
                                     color: _isTranslated
@@ -690,7 +691,7 @@ class _TranslationModalState extends State<_TranslationModal> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  Divider(color: Colors.white.withOpacity(0.1)),
+                  Divider(color: Colors.white.withValues(alpha: 0.1)),
                   const SizedBox(height: 16),
                   Text(
                     _isTranslated

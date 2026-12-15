@@ -1,8 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// details_modal.dart'taki çeviri butonuyla aynı görsel dil.
-/// 4 farklı yerde (detay, timeline'ın iki bölümü, startup modal) aynı
-/// bileşen kullanılıyor.
+/// Çeviri aç/kapat butonu. Kenarlıksız, ikon + kısa metin.
 class TranslateToggleButton extends StatelessWidget {
   final bool isTranslating;
   final bool isTranslated;
@@ -20,50 +18,42 @@ class TranslateToggleButton extends StatelessWidget {
     required this.accent,
     required this.textSub,
     required this.onTap,
-    this.iconSize = 13,
+    this.iconSize = 15,
   });
 
   @override
   Widget build(BuildContext context) {
     if (isTranslating) {
-      return SizedBox(
-        width: 20,
-        height: 20,
-        child: CircularProgressIndicator(strokeWidth: 2, color: accent),
+      return Padding(
+        padding: const EdgeInsets.all(8),
+        child: SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(strokeWidth: 2, color: accent),
+        ),
       );
     }
 
+    final color = isTranslated ? accent : textSub;
+
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: isTranslated
-              ? accent.withOpacity(0.25)
-              : Colors.white.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isTranslated
-                ? accent.withOpacity(0.6)
-                : Colors.white.withOpacity(0.15),
-          ),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.translate_rounded,
-              size: iconSize,
-              color: isTranslated ? accent : textSub,
-            ),
-            const SizedBox(width: 4),
+            Icon(Icons.translate_rounded, size: iconSize, color: color),
+            const SizedBox(width: 6),
             Text(
-              isTranslated ? 'Original' : (targetLangCode?.toUpperCase() ?? 'EN'),
+              isTranslated
+                  ? 'Original'
+                  : (targetLangCode?.toUpperCase() ?? 'EN'),
               style: TextStyle(
-                fontSize: 11,
-                color: isTranslated ? accent : textSub,
+                fontSize: 12,
                 fontWeight: FontWeight.w500,
+                color: color,
               ),
             ),
           ],
