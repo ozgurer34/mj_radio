@@ -10,8 +10,10 @@ enum WaveMode { idle, loading, playing, unavailable }
 /// Kapak renklerinden beslenen, akışkan şerit biçiminde ses dalgası.
 ///
 /// - Arka plan çizmez; bulunduğu yüzeyin üzerinde şeffaf durur.
-/// - Yalnızca çalarken/yüklenirken kare üretir. Durunca son kareyi çizip
-///   Ticker'ı durdurur (pil).
+/// - Yalnızca gerçekten ses varken (playing) kare üretir. Yüklenirken, radyo
+///   değişirken, durakladığında dalga düz çizgiye iner ve Ticker durur (pil).
+/// - [trackToken] değişirse (parça geçişi) dalga kısa bir an sessizliğe iner,
+///   sonra yeniden yükselir.
 /// - Kare hızı yaklaşık 30'a sabitlenir.
 /// - Sistemde "animasyonları kaldır" açıksa hareket etmez, sabit durur.
 /// - [bpm] verilirse taklit ritim: genlik o tempoda nabız gibi atar.
@@ -23,6 +25,7 @@ class FlowWave extends StatefulWidget {
     required this.colors,
     this.bpm,
     this.height = 84,
+    this.trackToken,
   });
 
   final WaveMode mode;
@@ -34,6 +37,10 @@ class FlowWave extends StatefulWidget {
   final double? bpm;
 
   final double height;
+
+  /// Parça kimliği (örn. parça adı). Çalarken değişirse kısa sessizlik gibi
+  /// bir çöküş uygulanır. null ise hiç uygulanmaz.
+  final Object? trackToken;
 
   @override
   State<FlowWave> createState() => _FlowWaveState();
@@ -79,19 +86,20 @@ class _FlowWaveState extends State<FlowWave>
 
   double _amp = 0; // yumuşatılmış taban genlik
   double _ct = 1; // renk geçişi ilerlemesi 0..1
+  double _dipStart = -100; // son parça geçişi çöküşünün başladığı an (_s.t)
   List<Color> _from = const [];
   List<Color> _to = const [];
 
-  bool get _isLive =>
-      !_reduce &&
-      (widget.mode == WaveMode.playing || widget.mode == WaveMode.loading);
+  /// Yalnızca ses gerçekten gelirken canlı animasyon. Yüklenirken radyo
+  /// sessizdir, dalga da düz kalır (bağlanma göstergesi düğmedeki halkadır).
+  bool get _isLive => !_reduce && widget.mode == WaveMode.playing;
 
   double get _targetAmp {
     switch (widget.mode) {
       case WaveMode.playing:
         return _reduce ? 0.35 : 0.60;
       case WaveMode.loading:
-        return 0.30;
+        return 0.04;
       case WaveMode.idle:
         return 0.04;
       case WaveMode.unavailable:
@@ -126,6 +134,12 @@ class _FlowWaveState extends State<FlowWave>
   @override
   void didUpdateWidget(FlowWave oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.trackToken != null &&
+        widget.trackToken != oldWidget.trackToken &&
+        widget.mode == WaveMode.playing &&
+        !_reduce) {
+      _dipStart = _s.t;
+    }
     final target = _targetColors;
     if (!_sameColors(target, _to)) {
       _from = List<Color>.of(_s.colors);
@@ -160,7 +174,7 @@ class _FlowWaveState extends State<FlowWave>
     final d = math.min(dt, 0.1);
     final mode = widget.mode;
 
-    _s.t += d * (mode == WaveMode.loading ? 1.8 : 1.0);
+    _s.t += d;
     _amp += (_targetAmp - _amp) * (1 - math.exp(-d * 5));
 
     if (_ct < 1) {
@@ -185,7 +199,9 @@ class _FlowWaveState extends State<FlowWave>
         kick = 0.35;
       }
       _s.energy =
-          (_amp * (0.72 + 0.5 * math.min(kick, 1.0) + 0.12 * breath))
+          (_amp *
+                  (0.72 + 0.5 * math.min(kick, 1.0) + 0.12 * breath) *
+                  _dipFactor())
               .clamp(0.0, 1.0)
               .toDouble();
     } else {
@@ -199,6 +215,15 @@ class _FlowWaveState extends State<FlowWave>
       _s.repaint();
       _ticker.stop();
     }
+  }
+
+  /// Parça geçişi çöküşü: 0,25 sn'de sessizliğe iner, 1,15 sn'de geri yükselir.
+  /// Çarpan 1 = normal, 0,08 = neredeyse sessiz.
+  double _dipFactor() {
+    final dt = _s.t - _dipStart;
+    if (dt < 0 || dt >= 1.4) return 1;
+    if (dt < 0.25) return 1 - 0.92 * (dt / 0.25);
+    return 0.08 + 0.92 * Curves.easeOut.transform((dt - 0.25) / 1.15);
   }
 
   @override
