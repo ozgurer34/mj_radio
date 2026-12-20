@@ -30,7 +30,10 @@ final Map<String, DateTime> _lastIcyUpdate =
     {}; // ICY'dan gelen en son güncelleme zamanı
 
 // --- TEST LOGGER ---
+// Şarkı eşleştirmesini hata ayıklarken true yap. Kapalıyken konsolu doldurmaz.
 class MatchLogger {
+  static const bool enabled = false;
+
   static final Set<String> _loggedItems = {};
 
   static void log(
@@ -40,6 +43,7 @@ class MatchLogger {
     String matchedName,
     int score,
   ) {
+    if (!enabled) return;
     if (_loggedItems.contains(rawTitle)) return;
     _loggedItems.add(rawTitle);
 
@@ -100,6 +104,16 @@ class MetadataService {
 
     if (_globalTimer != null && _globalTimer!.isActive) return;
 
+    // stations.json'da yazım hatası (örn. "metaParser": "rmf") olursa fark edilsin.
+    for (final s in stations) {
+      final hasApi = s.metaDataUrl != null && s.metaDataUrl!.isNotEmpty;
+      if (hasApi && !MetadataParser.isKnown(s.parserKey)) {
+        debugPrint(
+          'Metadata: ${s.id} için çözücü yok (${s.parserKey}), ICY kullanılacak',
+        );
+      }
+    }
+
     _fetchAll(stations);
 
     _globalTimer = Timer.periodic(const Duration(seconds: 15), (timer) {
@@ -126,7 +140,8 @@ class MetadataService {
 
       // Jingle'ları ve boş kayıtları ele
       if (streamTitle.toLowerCase().contains("planet") ||
-          streamTitle.length < 3) {
+          streamTitle.length < 3 ||
+          MetadataParser.isJunkIcy(streamTitle)) {
         return;
       }
 
@@ -163,10 +178,18 @@ class MetadataService {
         await for (final line in stream) {
           if (line.startsWith('data:')) {
             final jsonStr = line.substring(5);
-            TrackInfo? apiTrack = MetadataParser.parse(station.id, jsonStr);
-            if (apiTrack != null) _processParsedTrack(station, apiTrack);
+            TrackInfo? apiTrack = MetadataParser.parse(
+              station.parserKey,
+              jsonStr,
+            );
             client.close();
-            return; // Başarılıysa çık
+            if (apiTrack != null) {
+              _processParsedTrack(station, apiTrack);
+            } else {
+              // Bu istasyon için çözücü yok ya da veri okunamadı: sesten dene.
+              await _fetchViaIcy(station);
+            }
+            return; // Burada işimiz bitti
           }
         }
         // YENİ EKLENEN KORUMA:
@@ -188,7 +211,10 @@ class MetadataService {
             .get(Uri.parse(station.metaDataUrl!))
             .timeout(const Duration(seconds: 5));
         if (response.statusCode == 200) {
-          TrackInfo? apiTrack = MetadataParser.parse(station.id, response.body);
+          TrackInfo? apiTrack = MetadataParser.parse(
+            station.parserKey,
+            response.body,
+          );
           if (apiTrack != null) {
             _processParsedTrack(station, apiTrack);
             return; // Başarılıysa çık
@@ -198,10 +224,16 @@ class MetadataService {
     }
 
     // 3. API ÇÖKTÜYSE VEYA YOKSA -> PYTHON MANTIĞI (VUR VE KAÇ ICY)
-    // Sesi indirmeye başla, metadatayı görür görmez bağlantıyı kes!
+    await _fetchViaIcy(station);
+  }
+
+  // Sesi indirmeye başla, metadatayı görür görmez bağlantıyı kes!
+  Future<void> _fetchViaIcy(StationModel station) async {
     try {
       final streamTitle = await _scrapeIcyMetadata(station.streamUrl);
-      if (streamTitle != null && streamTitle.isNotEmpty) {
+      if (streamTitle != null &&
+          streamTitle.isNotEmpty &&
+          !MetadataParser.isJunkIcy(streamTitle)) {
         TrackInfo icyTrack = MetadataParser.parseIcy(station.id, streamTitle);
         _processParsedTrack(station, icyTrack);
       }
