@@ -4,7 +4,6 @@ import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:mjj_radio/service_locator.dart';
 
 import '../theme/app_colors.dart';
-import '../theme/cover_palette.dart';
 import '../widgets/flow_wave.dart';
 
 /// Açılış ekranı: koyu zeminde beyaz MJJ radio logosu belirir, üzerinden bir
@@ -12,9 +11,17 @@ import '../widgets/flow_wave.dart';
 /// yumuşakça ana ekrana geçilir. Logo zaten "MJJ radio" yazısını içerdiği için
 /// ayrıca yazı animasyonu yoktur.
 ///
-/// Zemin olarak [AppColors.background] korunur (native splash ile aynı renk:
-/// ilk karelerde renk atlaması olmaz). Mavi vurgu rengi yalnızca logo
-/// arkasındaki yumuşak parıltıda ve dalgada kullanılır, ekranı kaplamaz.
+/// Zemin: marka mavisinden (#5DB2FF) türetilen, gözü yormayan orta-derin mavi
+/// ([_kSplashBase]). Native splash'ın `color` değeri AYNI olmalıdır
+/// (pubspec.yaml > flutter_native_splash): ilk karede renk atlaması olmaz.
+/// Kenarlardaki koyulaşma (vinyet) ve parıltı giriş animasyonuyla sonradan
+/// belirir; açık marka mavisi ekranı kaplamaz.
+/// Açılış zemini; native splash rengiyle birebir aynı olmalı.
+const Color _kSplashBase = Color(0xFF1B70BB);
+
+/// Kenar koyulaşması (vinyet) rengi.
+const Color _kSplashEdge = Color(0xFF0A305C);
+
 class SplashScreen extends StatefulWidget {
   final Widget nextScreen;
 
@@ -132,7 +139,7 @@ class _SplashScreenState extends State<SplashScreen>
     final waveH = landscape ? 64.0 : 96.0;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: _kSplashBase,
       body: AnimatedBuilder(
         animation: _exit,
         child: _buildContent(size, logoW, waveH),
@@ -146,16 +153,22 @@ class _SplashScreenState extends State<SplashScreen>
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Zemin: koyu lacivert; ortada çok hafif aydınlık
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(0, -0.1),
-              radius: 1.1,
-              colors: [
-                Color.lerp(AppColors.background, AppColors.accentSoft, 0.10)!,
-                AppColors.background,
-              ],
+        // Zemin: düz mavi (ilk karede native splash ile aynı), ardından
+        // kenarlar yumuşakça koyulaşır
+        const ColoredBox(color: _kSplashBase),
+        FadeTransition(
+          opacity: _glow,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(0, -0.1),
+                radius: 1.15,
+                colors: [
+                  _kSplashEdge.withValues(alpha: 0.0),
+                  _kSplashEdge.withValues(alpha: 0.75),
+                ],
+                stops: const [0.35, 1.0],
+              ),
             ),
           ),
         ),
@@ -176,7 +189,7 @@ class _SplashScreenState extends State<SplashScreen>
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
-                      AppColors.accentSoft.withValues(alpha: 0.26),
+                      AppColors.accentSoft.withValues(alpha: 0.40),
                       AppColors.accentSoft.withValues(alpha: 0.0),
                     ],
                   ),
@@ -232,7 +245,11 @@ class _SplashScreenState extends State<SplashScreen>
                   width: size.width,
                   child: FlowWave(
                     mode: _waveOn ? WaveMode.playing : WaveMode.idle,
-                    colors: CoverPalette.fallback.colors,
+                    colors: const [
+                      Color(0xFFCFE6FF),
+                      Colors.white,
+                      Color(0xFFCFE6FF),
+                    ],
                     height: waveH,
                   ),
                 ),

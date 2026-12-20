@@ -75,13 +75,13 @@ flutter_launcher_icons:
 
 #  flutter_lints: ^6.0.0
 flutter_native_splash:
-  color: "#5db2ff"
+  color: "#1B70BB"
   image: assets/icon/icon.png
-  color_dark: "#5db2ff"
+  color_dark: "#1B70BB"
   image_dark: assets/icon/icon.png
   android_12:
     image: assets/icon/icon.png
-    color: "#5db2ff"
+    color: "#1B70BB"
   fullscreen: true
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
