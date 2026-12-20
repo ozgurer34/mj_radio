@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/station_model.dart';
@@ -27,6 +28,14 @@ import 'on_this_day_screen.dart';
 
 const Color _kWarn = Color(0xFFFFB74D);
 const Color _kTextSubModal = Color(0xFFD8DEE9);
+
+/// AnimatedSwitcher'ın varsayılan geçişi, FadeTransition'a çocuğun anahtarını
+/// verir. Hızlı A→B→A değişimlerinde (örn. radyolar arasında hızlı kaydırınca
+/// şarkı adı boş→dolu→boş) solmakta olan eski çocukla yenisi aynı anahtarı
+/// taşıyıp "Duplicate keys found" hatası verir. Anahtarsız geçişte
+/// AnimatedSwitcher kendi benzersiz sayaç anahtarını kullanır.
+Widget _fadeNoKey(Widget child, Animation<double> animation) =>
+    FadeTransition(opacity: animation, child: child);
 
 /// YENİ ANA EKRAN: tek sayfa. Üstte kapak, altında çentikli radyo seçici,
 /// radyo/şarkı adı, dalga, büyük çal düğmesi ve Lyrics/About/Info/Album.
@@ -698,6 +707,7 @@ class _Cover extends StatelessWidget {
           ),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 500),
+            transitionBuilder: _fadeNoKey,
             child: hasCover
                 ? SizedBox.expand(
                     key: ValueKey(url),
@@ -946,7 +956,7 @@ class _Info extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 80,
+      height: 180,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
         child: Column(
@@ -954,6 +964,7 @@ class _Info extends StatelessWidget {
           children: [
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
+              transitionBuilder: _fadeNoKey,
               child: Text(
                 name,
                 key: ValueKey(name),
@@ -962,7 +973,7 @@ class _Info extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: 'monospace',
                   color: accent,
-                  fontSize: 15,
+                  fontSize: 10,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -971,6 +982,7 @@ class _Info extends StatelessWidget {
               height: 28,
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 400),
+                transitionBuilder: _fadeNoKey,
                 child: Text(
                   song ?? '',
                   key: ValueKey(song),
