@@ -54,6 +54,11 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// çağrılır) ya da yeni bir çalma başlatılınca sıfırlanır.
   bool _paused = false;
 
+  /// Süren playStation çağrılarının sayısı. Bu sürede oynatıcı kısa süre
+  /// "boşta" (idle) görünse bile servise "yükleniyor" bildirilir; aksi halde
+  /// Android bildirimi kaldırıp bağlantı kurulunca geri getirir.
+  int _starting = 0;
+
   /// Şu an setUrl ile bağlanılıyor (bu sırada gelen hatalar ayrıca işlenir).
   bool _connecting = false;
   bool _recovering = false;
@@ -134,6 +139,15 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// İstasyonu çalar. Başarısız olursa listedeki sıradaki çalışan istasyona
   /// geçer, kullanıcıya küçük bir toast ile haber verir.
   Future<void> playStation(StationModel station) async {
+    _starting++;
+    try {
+      await _playStationImpl(station);
+    } finally {
+      _starting--;
+    }
+  }
+
+  Future<void> _playStationImpl(StationModel station) async {
     final token = ++_playToken;
     _wantPlaying = true;
     _paused = false;
@@ -499,6 +513,13 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         !_wantPlaying &&
         _activeStation != null &&
         _player.processingState == ProcessingState.idle;
+    // Yeni istasyona bağlanırken oynatıcı kısa süre idle olabilir; "yükleniyor"
+    // göster ki bildirim kaybolmasın.
+    final starting =
+        _starting > 0 &&
+        _wantPlaying &&
+        _activeStation != null &&
+        _player.processingState == ProcessingState.idle;
     playbackState.add(
       playbackState.value.copyWith(
         controls: [
@@ -508,6 +529,8 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         androidCompactActionIndices: const [0],
         processingState: pausedIdle
             ? AudioProcessingState.ready
+            : starting
+            ? AudioProcessingState.loading
             : const {
                 ProcessingState.idle: AudioProcessingState.idle,
                 ProcessingState.loading: AudioProcessingState.loading,
