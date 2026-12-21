@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/station_model.dart';
@@ -803,13 +802,13 @@ class _CoverActions extends StatelessWidget {
             );
           },
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 12),
         _RoundButton(
           icon: Icons.calendar_today_outlined,
           label: 'On This Day',
           onTap: onToday,
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 12),
         _RoundButton(
           icon: Icons.library_music_outlined,
           label: 'Library',
@@ -936,8 +935,10 @@ class _LogoDisc extends StatelessWidget {
 // BİLGİ, DÜĞMELER, ŞERİT
 // ============================================================
 
-/// Radyo adı, (eşleşirse) şarkı adı ve durum satırı. Sabit yükseklik: durum
-/// değişince alttaki parçalar kaymaz.
+/// Radyo adı (logoların hemen altında), biraz boşluk, sonra şarkı adı ve
+/// albüm/durum satırı. Sabit yükseklik: durum değişince alttaki parçalar
+/// kaymaz. Şarkı adı ve alt satır sığmazsa "…" ile kesilmez, yazı küçülerek
+/// tek satıra sığar.
 class _Info extends StatelessWidget {
   const _Info({
     required this.name,
@@ -956,12 +957,13 @@ class _Info extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 180,
+      height: 80,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.start,
           children: [
+            // Radyo adı: logoların hemen altında
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
               transitionBuilder: _fadeNoKey,
@@ -978,31 +980,41 @@ class _Info extends StatelessWidget {
                 ),
               ),
             ),
+            // Radyo adı ile şarkı adı arasındaki boşluk
+            const SizedBox(height: 14),
+            // Şarkı adı: sığmazsa küçülür, kesilmez
             SizedBox(
               height: 28,
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 400),
                 transitionBuilder: _fadeNoKey,
-                child: Text(
-                  song ?? '',
+                child: FittedBox(
                   key: ValueKey(song),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textMain,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    song ?? '',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(
+                      color: AppColors.textMain,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),
             ),
-            Text(
-              sub,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: warn ? _kWarn : AppColors.textSub,
-                fontSize: 12,
+            // Albüm / durum satırı: o da sığmazsa küçülür
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                sub,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  color: warn ? _kWarn : AppColors.textSub,
+                  fontSize: 12,
+                ),
               ),
             ),
           ],
