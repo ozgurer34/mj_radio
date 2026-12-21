@@ -200,7 +200,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       id: station.streamUrl,
       album: "Canlı Radyo",
       title: station.name,
-      artist: station.desc ?? "T-Swift Radio",
+      artist: station.desc ?? "MJJ Radio",
       artUri: imageUri,
     );
 
