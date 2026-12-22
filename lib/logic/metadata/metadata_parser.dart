@@ -178,6 +178,15 @@ class MetadataParser {
     return t.startsWith('{') || t.startsWith('[');
   }
 
+  /// Radyonun kendi anons/jingle/reklamları şarkı değildir ve kütüphane ile
+  /// eşleştirilmemelidir (yanlış şarkıya yapışıyordu). Şimdilik yalnızca
+  /// MjTunes: şarkı adlarında/sanatçıda "mjtunes" ya da "advertisement" geçmez.
+  static bool isJingle(String parserKey, String artist, String title) {
+    if (parserKey != 'mjtunes') return false;
+    final t = '$artist $title'.toLowerCase();
+    return t.contains('mjtunes') || t.contains('advertisement');
+  }
+
   // API'si olmayan veya çöken radyolar için doğrudan ses akışından gelen metni temizler
   static TrackInfo parseIcy(String stationId, String streamTitle) {
     String title = streamTitle;

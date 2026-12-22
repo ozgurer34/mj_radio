@@ -444,6 +444,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _recovering = false;
     _stallTimer?.cancel();
     _stallTimer = null;
+    metadataService.stopActivePolling();
     await _player.stop();
     // Oynatıcıdan olay gelmese bile yeni durum (duraklatıldı/durduruldu) hemen
     // yayınlansın.
