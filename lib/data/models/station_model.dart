@@ -11,6 +11,15 @@ class StationModel {
   final String? location;
   final String? longDesc;
 
+  /// false ise istasyon listede gösterilmez (GitHub'daki stations.json'dan
+  /// bir radyoyu silmeden geçici kapatmak için). Alan yoksa true sayılır.
+  final bool enabled;
+
+  /// Metadata (şarkı bilgisi) çözücüsünün adı. Boşsa [id] kullanılır.
+  /// Böylece `id` değişse ya da yeni bir radyo eklense bile var olan bir
+  /// çözücüye bağlanabilir. Bkz. MetadataParser.knownParsers.
+  final String? metaParser;
+
   StationModel({
     required this.id,
     required this.name,
@@ -21,7 +30,15 @@ class StationModel {
     this.location, // Eklendi
     this.longDesc, // Eklendi
     this.websiteUrl,
+    this.enabled = true,
+    this.metaParser,
   });
+
+  /// Metadata çözücüsünü seçmekte kullanılan anahtar.
+  String get parserKey {
+    final p = metaParser?.trim();
+    return (p != null && p.isNotEmpty) ? p : id;
+  }
 
   // JSON'dan Model üretme (Factory Constructor)
   factory StationModel.fromJson(Map<String, dynamic> json) {
@@ -39,7 +56,22 @@ class StationModel {
       location: json['location'] as String?,
       longDesc: json['longDesc'] as String?,
       websiteUrl: (json['websiteUrl'] ?? json['websiteURL']) as String?,
+      enabled: _parseBool(json['enabled'], true),
+      metaParser: json['metaParser']?.toString(),
     );
+  }
+
+  // Elle düzenlenen JSON'da true/false yerine "false" ya da 0 yazılırsa da
+  // anlaşılsın. Tanınmayan değerde [fallback] döner.
+  static bool _parseBool(dynamic v, bool fallback) {
+    if (v is bool) return v;
+    if (v is num) return v != 0;
+    if (v is String) {
+      final s = v.trim().toLowerCase();
+      if (s == 'false' || s == '0' || s == 'no') return false;
+      if (s == 'true' || s == '1' || s == 'yes') return true;
+    }
+    return fallback;
   }
 
   // Resim yolunu düzelten yardımcı fonksiyon

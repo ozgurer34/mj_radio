@@ -8,7 +8,7 @@ import '../models/station_model.dart';
 /// İstasyon listesi kaynağı ayarları (tek yerde).
 class StationSourceConfig {
   /// GitHub'a yüklenen stations.json dosyasının RAW adresi, örneğin:
-  /// https://raw.githubusercontent.com/<kullanıcı>/<repo>/<dal>/stations.json
+  /// `https://raw.githubusercontent.com/<kullanıcı>/<repo>/<dal>/stations.json`
   ///
   /// Boş bırakılırsa uzak kaynak hiç denenmez, doğrudan assets kullanılır.
   static const remoteStationsUrl =
@@ -105,8 +105,8 @@ class JsonService {
     return _validStations(_cachedData?['stations']) ?? [];
   }
 
-  /// Ham listeyi StationModel'e çevirir. id ya da streamUrl'i olmayan ya da
-  /// okunamayan kayıtları atlar. Hiç geçerli kayıt yoksa null döner.
+  /// Ham listeyi StationModel'e çevirir. id ya da streamUrl'i olmayan, okunamayan
+  /// ya da `"enabled": false` olan kayıtları atlar. Hiç geçerli kayıt yoksa null döner.
   static List<StationModel>? _validStations(Object? raw) {
     if (raw is! List) return null;
     final result = <StationModel>[];
@@ -115,6 +115,7 @@ class JsonService {
       try {
         final s = StationModel.fromJson(Map<String, dynamic>.from(e));
         if (s.id.isEmpty || s.streamUrl.isEmpty) continue;
+        if (!s.enabled) continue; // "enabled": false ile kapatılmış istasyon
         result.add(s);
       } catch (_) {
         continue;

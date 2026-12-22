@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 
-import 'presentation/screens/home_screen.dart';
+import 'presentation/screens/radio_screen.dart';
 import 'presentation/screens/splash_screen.dart';
 import 'presentation/theme/app_colors.dart';
 import 'presentation/theme/app_theme.dart';
@@ -34,7 +34,7 @@ class MjjRadioApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: messengerKey,
       theme: AppTheme.dark,
-      home: SplashScreen(nextScreen: HomeScreen()),
+      home: const SplashScreen(nextScreen: RadioScreen()),
     );
   }
 }

@@ -49,6 +49,16 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// Kullanıcı çalmak istiyor mu? (pause/stop ile false olur)
   bool _wantPlaying = false;
 
+  /// Kullanıcı DURAKLATTI (stop değil): bildirim "hazır, çalmıyor" olarak
+  /// kalır ve oradan tekrar çalınabilir. stop() (bildirim kaydırılınca da bu
+  /// çağrılır) ya da yeni bir çalma başlatılınca sıfırlanır.
+  bool _paused = false;
+
+  /// Süren playStation çağrılarının sayısı. Bu sürede oynatıcı kısa süre
+  /// "boşta" (idle) görünse bile servise "yükleniyor" bildirilir; aksi halde
+  /// Android bildirimi kaldırıp bağlantı kurulunca geri getirir.
+  int _starting = 0;
+
   /// Şu an setUrl ile bağlanılıyor (bu sırada gelen hatalar ayrıca işlenir).
   bool _connecting = false;
   bool _recovering = false;
@@ -129,8 +139,18 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// İstasyonu çalar. Başarısız olursa listedeki sıradaki çalışan istasyona
   /// geçer, kullanıcıya küçük bir toast ile haber verir.
   Future<void> playStation(StationModel station) async {
+    _starting++;
+    try {
+      await _playStationImpl(station);
+    } finally {
+      _starting--;
+    }
+  }
+
+  Future<void> _playStationImpl(StationModel station) async {
     final token = ++_playToken;
     _wantPlaying = true;
+    _paused = false;
     _recovering = false;
     final tried = <String>{};
     StationModel? current = station;
@@ -194,7 +214,7 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       id: station.streamUrl,
       album: "Canlı Radyo",
       title: station.name,
-      artist: station.desc ?? "T-Swift Radio",
+      artist: station.desc ?? "MJJ Radio",
       artUri: imageUri,
     );
 
@@ -386,32 +406,49 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   @override
   Future<void> play() {
     _wantPlaying = true;
+    _paused = false;
     if (_recovering) return Future.value(); // Toparlanma zaten sürüyor.
 
-    // Hata ya da pes sonrası oynatıcı boşta kalmıştır; _player.play() tek
-    // başına bir şey yapmaz. İstasyonu baştan, taze bağlantıyla başlat.
-    // (Mini oynatıcı, bildirim ve kulaklık tuşu hepsi bu yoldan geçer.)
+    // Duraklatılmış (bağlantısı kesilmiş) ya da hata/pes sonrası boşta kalmış
+    // oynatıcıda _player.play() tek başına yetmez; canlı yayın için istasyonu
+    // baştan, taze bağlantıyla başlat. (Bildirim, kulaklık tuşu ve ekran
+    // düğmesi hepsi bu yoldan geçer.)
     final station = _activeStation;
     if (station != null &&
-        playbackState.value.processingState == AudioProcessingState.error) {
+        (_player.processingState == ProcessingState.idle ||
+            playbackState.value.processingState ==
+                AudioProcessingState.error)) {
       return playStation(station);
     }
     return _player.play();
   }
 
+  /// Duraklat: yayın bağlantısı kesilir (veri harcamaz) ama bildirim
+  /// "çalmıyor" durumunda kalır; oradan tekrar çalınabilir.
   @override
-  Future<void> pause() => _userStop();
+  Future<void> pause() {
+    _paused = true;
+    return _userStop();
+  }
 
+  /// Durdur: bildirim kalkar (bildirim kaydırılıp kapatılınca da bu çağrılır).
   @override
-  Future<void> stop() => _userStop();
+  Future<void> stop() {
+    _paused = false;
+    return _userStop();
+  }
 
-  Future<void> _userStop() {
+  Future<void> _userStop() async {
     _wantPlaying = false;
     _playToken++; // Süren toparlanma/deneme döngülerini iptal et.
     _recovering = false;
     _stallTimer?.cancel();
     _stallTimer = null;
-    return _player.stop();
+    metadataService.stopActivePolling();
+    await _player.stop();
+    // Oynatıcıdan olay gelmese bile yeni durum (duraklatıldı/durduruldu) hemen
+    // yayınlansın.
+    _broadcastState(_player.playbackEvent);
   }
 
   @override
@@ -470,6 +507,20 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       return;
     }
     final playing = _player.playing;
+    // Duraklatılmışsa oynatıcı boşta (idle) olsa da servise "hazır, çalmıyor"
+    // bildirilir; böylece bildirim kalkmaz.
+    final pausedIdle =
+        _paused &&
+        !_wantPlaying &&
+        _activeStation != null &&
+        _player.processingState == ProcessingState.idle;
+    // Yeni istasyona bağlanırken oynatıcı kısa süre idle olabilir; "yükleniyor"
+    // göster ki bildirim kaybolmasın.
+    final starting =
+        _starting > 0 &&
+        _wantPlaying &&
+        _activeStation != null &&
+        _player.processingState == ProcessingState.idle;
     playbackState.add(
       playbackState.value.copyWith(
         controls: [
@@ -477,13 +528,17 @@ class MyAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         ], // Durdur yerine Pause (Player UI'ında Stop yerine Pause kullanıyorsun)
         systemActions: const {MediaAction.seek},
         androidCompactActionIndices: const [0],
-        processingState: const {
-          ProcessingState.idle: AudioProcessingState.idle,
-          ProcessingState.loading: AudioProcessingState.loading,
-          ProcessingState.buffering: AudioProcessingState.buffering,
-          ProcessingState.ready: AudioProcessingState.ready,
-          ProcessingState.completed: AudioProcessingState.completed,
-        }[_player.processingState]!,
+        processingState: pausedIdle
+            ? AudioProcessingState.ready
+            : starting
+            ? AudioProcessingState.loading
+            : const {
+                ProcessingState.idle: AudioProcessingState.idle,
+                ProcessingState.loading: AudioProcessingState.loading,
+                ProcessingState.buffering: AudioProcessingState.buffering,
+                ProcessingState.ready: AudioProcessingState.ready,
+                ProcessingState.completed: AudioProcessingState.completed,
+              }[_player.processingState]!,
         playing: playing,
       ),
     );

@@ -35,7 +35,7 @@ Future<void> setupAudioService() async {
     builder: () => MyAudioHandler(),
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.mjradio.channel.audio',
-      androidNotificationChannelName: 'T-Swift Radio Playback',
+      androidNotificationChannelName: 'MJJ Radio Playback',
       androidNotificationOngoing: true,
     ),
   );

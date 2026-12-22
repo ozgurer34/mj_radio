@@ -28,9 +28,14 @@ class HistoryEntry {
 List<StationModel> _stations = []; // İstasyon listesini hafızada tutalım
 final Map<String, DateTime> _lastIcyUpdate =
     {}; // ICY'dan gelen en son güncelleme zamanı
+final Map<String, DateTime> _lastApiOk =
+    {}; // API'den son başarılı veri zamanı (ICY mi API mı esas, buna bakılır)
 
 // --- TEST LOGGER ---
+// Şarkı eşleştirmesini hata ayıklarken true yap. Kapalıyken konsolu doldurmaz.
 class MatchLogger {
+  static const bool enabled = false;
+
   static final Set<String> _loggedItems = {};
 
   static void log(
@@ -40,6 +45,7 @@ class MatchLogger {
     String matchedName,
     int score,
   ) {
+    if (!enabled) return;
     if (_loggedItems.contains(rawTitle)) return;
     _loggedItems.add(rawTitle);
 
@@ -63,8 +69,56 @@ class MetadataService {
   // --- AKTİF İSTASYON ---
   String? _activeStationId;
 
+  Timer? _activeTimer;
+
   void setActiveStation(String stationId) {
     _activeStationId = stationId;
+    _activeTimer?.cancel();
+    _activeTimer = null;
+
+    // Radyo değişince tam 15 sn'lik turu beklemeden taze veriyi hemen al ve
+    // çalarken bu radyoyu 5 sn'de bir yokla. Yalnızca küçük JSON API'li
+    // radyolar için: ICY'li ve "subscribe" (Zeno) radyolarında canlı akıştaki
+    // ICY zaten anında geliyor, boş yere veri çekilmez.
+    final s = _stations.where((x) => x.id == stationId).firstOrNull;
+    if (s == null || !_hasFastApi(s)) return;
+    _fetchSingleStation(s);
+    _activeTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _fetchSingleStation(s),
+    );
+  }
+
+  /// Çalma durdu/duraklatıldı: hızlı yoklamayı bırak (pil ve veri).
+  /// Genel 15 sn'lik tur (ekranda seçili radyonun parçası için) sürer.
+  void stopActivePolling() {
+    _activeTimer?.cancel();
+    _activeTimer = null;
+  }
+
+  /// Küçük JSON API'si olan, "subscribe" olmayan radyo mu?
+  bool _hasFastApi(StationModel s) {
+    final url = s.metaDataUrl;
+    return url != null &&
+        url.isNotEmpty &&
+        !url.contains('subscribe') &&
+        MetadataParser.isKnown(s.parserKey);
+  }
+
+  /// API bir süredir sağlıklıysa API esastır: akıştaki (ICY) metin gecikmeli
+  /// ya da radyo adı/jingle olabiliyor ve doğru parçayı geçici ezip logoya
+  /// döndürüyordu. "subscribe" (Zeno) radyolarında API gecikmeli, orada ICY
+  /// esas. API 60 sn'dir yanıt vermiyorsa ICY devreye girer.
+  bool _apiIsAuthoritative(StationModel s) {
+    if (!_hasFastApi(s)) return false;
+    final ok = _lastApiOk[s.id];
+    return ok != null && DateTime.now().difference(ok).inSeconds < 60;
+  }
+
+  /// Akışın başlık yerine kendi/radyo adını basması parça değildir.
+  bool _isStationName(StationModel s, String title) {
+    final t = _sanitize(title);
+    return t.isEmpty || t == _sanitize(s.name);
   }
 
   String? get activeStationId => _activeStationId;
@@ -100,6 +154,16 @@ class MetadataService {
 
     if (_globalTimer != null && _globalTimer!.isActive) return;
 
+    // stations.json'da yazım hatası (örn. "metaParser": "rmf") olursa fark edilsin.
+    for (final s in stations) {
+      final hasApi = s.metaDataUrl != null && s.metaDataUrl!.isNotEmpty;
+      if (hasApi && !MetadataParser.isKnown(s.parserKey)) {
+        debugPrint(
+          'Metadata: ${s.id} için çözücü yok (${s.parserKey}), ICY kullanılacak',
+        );
+      }
+    }
+
     _fetchAll(stations);
 
     _globalTimer = Timer.periodic(const Duration(seconds: 15), (timer) {
@@ -126,9 +190,14 @@ class MetadataService {
 
       // Jingle'ları ve boş kayıtları ele
       if (streamTitle.toLowerCase().contains("planet") ||
-          streamTitle.length < 3) {
+          streamTitle.length < 3 ||
+          MetadataParser.isJunkIcy(streamTitle)) {
         return;
       }
+
+      // API sağlıklıysa API esas; akışın radyo adı basması da parça değildir.
+      if (_apiIsAuthoritative(station)) return;
+      if (_isStationName(station, streamTitle)) return;
 
       // Son güncellenme zamanını kaydet (API'yi engellemek için)
       _lastIcyUpdate[stationId] = DateTime.now();
@@ -163,10 +232,18 @@ class MetadataService {
         await for (final line in stream) {
           if (line.startsWith('data:')) {
             final jsonStr = line.substring(5);
-            TrackInfo? apiTrack = MetadataParser.parse(station.id, jsonStr);
-            if (apiTrack != null) _processParsedTrack(station, apiTrack);
+            TrackInfo? apiTrack = MetadataParser.parse(
+              station.parserKey,
+              jsonStr,
+            );
             client.close();
-            return; // Başarılıysa çık
+            if (apiTrack != null) {
+              _processParsedTrack(station, apiTrack);
+            } else {
+              // Bu istasyon için çözücü yok ya da veri okunamadı: sesten dene.
+              await _fetchViaIcy(station);
+            }
+            return; // Burada işimiz bitti
           }
         }
         // YENİ EKLENEN KORUMA:
@@ -188,8 +265,12 @@ class MetadataService {
             .get(Uri.parse(station.metaDataUrl!))
             .timeout(const Duration(seconds: 5));
         if (response.statusCode == 200) {
-          TrackInfo? apiTrack = MetadataParser.parse(station.id, response.body);
+          TrackInfo? apiTrack = MetadataParser.parse(
+            station.parserKey,
+            response.body,
+          );
           if (apiTrack != null) {
+            _lastApiOk[station.id] = DateTime.now();
             _processParsedTrack(station, apiTrack);
             return; // Başarılıysa çık
           }
@@ -198,10 +279,17 @@ class MetadataService {
     }
 
     // 3. API ÇÖKTÜYSE VEYA YOKSA -> PYTHON MANTIĞI (VUR VE KAÇ ICY)
-    // Sesi indirmeye başla, metadatayı görür görmez bağlantıyı kes!
+    await _fetchViaIcy(station);
+  }
+
+  // Sesi indirmeye başla, metadatayı görür görmez bağlantıyı kes!
+  Future<void> _fetchViaIcy(StationModel station) async {
     try {
       final streamTitle = await _scrapeIcyMetadata(station.streamUrl);
-      if (streamTitle != null && streamTitle.isNotEmpty) {
+      if (streamTitle != null &&
+          streamTitle.isNotEmpty &&
+          !MetadataParser.isJunkIcy(streamTitle) &&
+          !_isStationName(station, streamTitle)) {
         TrackInfo icyTrack = MetadataParser.parseIcy(station.id, streamTitle);
         _processParsedTrack(station, icyTrack);
       }
@@ -269,17 +357,24 @@ class MetadataService {
         }
       }
 
-      _history.insert(
-        0,
-        HistoryEntry(
-          stationName: station.name,
-          trackTitle: track.title,
-          trackArtist: track.artist,
-          coverUrl: track.coverUrl,
-          playedAt: DateTime.now(),
-          youtubeId: yId,
-        ),
-      );
+      // Radyonun kendi anons/jingle'ları geçmiş listesine yazılmaz.
+      final isJingle =
+          !track.isLocalMatch &&
+          MetadataParser.isJingle(station.parserKey, track.artist, track.title);
+
+      if (!isJingle) {
+        _history.insert(
+          0,
+          HistoryEntry(
+            stationName: station.name,
+            trackTitle: track.title,
+            trackArtist: track.artist,
+            coverUrl: track.coverUrl,
+            playedAt: DateTime.now(),
+            youtubeId: yId,
+          ),
+        );
+      }
 
       if (_history.length > 100) {
         _history.removeLast();
@@ -292,6 +387,16 @@ class MetadataService {
 
   // --- YENİ VE AKILLI PUANLAMALI EŞLEŞTİRME SİSTEMİ ---
   TrackInfo _matchWithDatabase(TrackInfo apiTrack, StationModel station) {
+    // Radyonun kendi anons/jingle/reklamı şarkı değildir: kütüphane ile
+    // eşleştirmeye çalışma (yanlış şarkıya yapışıyordu).
+    if (MetadataParser.isJingle(
+      station.parserKey,
+      apiTrack.artist,
+      apiTrack.title,
+    )) {
+      return apiTrack.copyWith(coverUrl: apiTrack.coverUrl ?? station.imageUrl);
+    }
+
     final String rawTitle = apiTrack.title;
     final String cleanApiTitle = _sanitize(rawTitle);
 
